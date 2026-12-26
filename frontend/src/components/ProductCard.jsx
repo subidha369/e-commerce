@@ -1,144 +1,106 @@
+
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import { useCart } from "../context/CartContext";
 
 export default function ProductCard({ product }) {
-  const { 
-    user, 
-    isInCart, 
-    addToCart, 
-    fetchCart,
-    loading: cartLoading 
-  } = useCart();
-  
+  const { user, isInCart, addToCart, fetchCart } = useCart();
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
 
-  // Check if product is in cart using context
   const inCart = isInCart(product._id);
+  const stock = product.stock || 0;
 
   const handleAdd = async (e) => {
     e.stopPropagation();
-    
-    if (!user) {
-      navigate("/login");
-      return;
-    }
+
+    if (!user) return navigate("/login");
+    if (stock <= 0 || inCart || loading) return;
 
     setLoading(true);
     try {
       const result = await addToCart(product._id);
-      if (result.success) {
+
+      if (result?.success) {
         toast.success("Added to cart!");
-        await fetchCart(); // Refresh cart to update badge
+        await fetchCart();
       }
     } catch (error) {
-      toast.error(error || "Could not add to cart");
+      toast.error(error.message || "Could not add to cart");
     } finally {
       setLoading(false);
     }
   };
 
-  const goToDetail = () => {
-    navigate(`/products/${product._id}`);
-  };
-
   return (
     <div
-      onClick={goToDetail}
-      className="bg-white rounded-2xl overflow-hidden shadow-sm border border-gray-100 hover:shadow-xl hover:border-primary-200 transition-all duration-300 group cursor-pointer transform hover:-translate-y-1"
+      onClick={() => navigate(`/products/${product._id}`)}
+      className="group bg-white border border-[#E8E8E8] rounded-[20px] overflow-hidden cursor-pointer hover:shadow-lg transition-all duration-300"
     >
-      {/* Image Container */}
-      <div className="relative overflow-hidden h-48 bg-gray-50">
+      <div className="relative h-56 bg-[#F7F7F7] overflow-hidden">
         <img
           src={product.image || "https://placehold.co/400x300/fafafa/cccccc?text=No+Image"}
           alt={product.name}
-          className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
+          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
         />
-        
-        {/* Stock Badge */}
-        {(product.stock === 0) && (
-          <div className="absolute top-3 left-3 bg-gray-900 text-white text-xs font-bold px-3 py-1 rounded-full shadow-lg">
-            Out of Stock
-          </div>
-        )}
-        
-        {/* Low Stock Badge */}
-        {product.stock > 0 && product.stock <= 3 && (
-          <div className="absolute top-3 left-3 bg-amber-500 text-white text-xs font-bold px-3 py-1 rounded-full shadow-lg">
-            Only {product.stock} left
-          </div>
-        )}
-        
-        {/* Hover Overlay */}
-        <div className="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center">
-          <span className="text-white font-semibold text-sm bg-black/40 backdrop-blur-sm px-5 py-2.5 rounded-full border border-white/20">
-            View Details →
+
+        {stock <= 0 ? (
+          <span className="absolute top-4 left-4 bg-black text-white text-[10px] px-3 py-1.5 rounded-full">
+            OUT OF STOCK
           </span>
-        </div>
+        ) : stock <= 5 ? (
+          <span className="absolute top-4 left-4 bg-white text-black text-[10px] px-3 py-1.5 rounded-full">
+            LOW STOCK
+          </span>
+        ) : null}
       </div>
 
-      {/* Content */}
       <div className="p-5">
-        {/* Category Badge */}
-        <span className="text-xs font-semibold text-primary-600 bg-primary-50 px-3 py-1 rounded-full inline-block mb-3 uppercase tracking-wide">
-          {product.category || "General"}
-        </span>
+        <div className="flex justify-between items-center mb-3">
+          <span className="text-[10px] uppercase tracking-widest text-gray-500">
+            {typeof product.category === "object"
+              ? product.category?.name
+              : product.category}
+          </span>
+          <span className="text-[10px] text-gray-400">
+            GH / {String(product._id).slice(-4).toUpperCase()}
+          </span>
+        </div>
 
-        {/* Product Name */}
-        <h3 className="font-bold text-gray-900 text-base mb-2 line-clamp-1 group-hover:text-primary-700 transition-colors">
+        <h3 className="text-base font-semibold text-black mb-2 group-hover:underline">
           {product.name}
         </h3>
 
-        {/* Description Preview */}
-        {product.description && (
-          <p className="text-sm text-gray-500 mb-4 line-clamp-1 leading-relaxed">
-            {product.description.length > 80 
-              ? product.description.substring(0, 80) + "..." 
-              : product.description}
-          </p>
-        )}
+        <p className="text-sm text-gray-500 line-clamp-2 min-h-[40px]">
+          {product.description}
+        </p>
 
-        {/* Price + Cart Button */}
-        <div className="flex items-center justify-between mt-auto pt-2 border-t border-gray-50">
-          <div>
-            <span className="font-bold text-lg text-gray-900">
-              रू{product.price?.toLocaleString("en-IN")}
+        <div className="flex justify-between items-center mt-5 mb-4">
+          <span className="text-xl font-bold text-black">
+            रू{product.price?.toLocaleString("en-IN")}
+          </span>
+
+          {stock > 0 && stock <= 5 && (
+            <span className="text-xs text-gray-500">
+              Only {stock} left
             </span>
-            {product.stock > 0 && product.stock <= 5 && product.stock > 3 && (
-              <span className="block text-xs text-amber-600 font-medium mt-0.5">
-                Only {product.stock} left
-              </span>
-            )}
-          </div>
-
-          <button
-            onClick={handleAdd}
-            disabled={loading || inCart || product.stock === 0 || cartLoading}
-            className={`px-5 py-2.5 rounded-xl text-sm font-bold transition-all duration-300 flex items-center gap-2 ${
-              inCart
-                ? "bg-emerald-50 text-emerald-700 border border-emerald-200 cursor-default"
-                : product.stock === 0
-                ? "bg-gray-100 text-gray-400 cursor-not-allowed border border-gray-200"
-                : "bg-primary-600 hover:bg-primary-700 text-white shadow-lg shadow-primary-600/20 hover:shadow-xl hover:shadow-primary-600/30 active:scale-95"
-            }`}
-          >
-            {loading ? (
-              <span className="animate-spin h-4 w-4 border-2 border-white border-t-transparent rounded-full"></span>
-            ) : inCart ? (
-              <>
-                <span>✓</span> In Cart
-              </>
-            ) : product.stock === 0 ? (
-              "Sold Out"
-            ) : (
-              <>
-                <span>🛒</span> Add
-              </>
-            )}
-          </button>
+          )}
         </div>
+
+        <button
+          onClick={handleAdd}
+          disabled={stock <= 0 || inCart || loading}
+          className={`w-full py-3.5 text-xs font-semibold tracking-widest transition-all active:scale-95 ${
+            stock <= 0
+              ? "bg-gray-200 text-gray-500 cursor-not-allowed"
+              : inCart
+              ? "bg-gray-100 text-black border border-gray-300 cursor-not-allowed"
+              : "bg-black text-white hover:bg-gray-800"
+          }`}
+        >
+          {loading ? "ADDING..." : stock <= 0 ? "SOLD OUT" : inCart ? "IN CART" : "ADD TO CART"}
+        </button>
       </div>
     </div>
   );

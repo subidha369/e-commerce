@@ -1,6 +1,7 @@
 import { Order } from '../models/order.model.js';
 import { Product } from "../models/product.model.js";
 import { User } from "../models/user.model.js";
+import { sendOrderStatusEmail } from "../utils/sendEmail.js";
 
 // GET /api/orders/my-orders — logged-in user's own orders
 export const getMyOrders = async (req, res) => {
@@ -82,44 +83,116 @@ export const adminGetAllOrders = async (req, res) => {
 // PATCH /api/orders/:id/status — admin: update order fulfillment status.
 // This is fully independent of payment status (order.status), which is
 // only ever set automatically by the Khalti payment controller.
+
+
 export const updateOrderStatus = async (req, res) => {
-    try {
-        const { orderStatus } = req.body;
-        const allowed = ['pending', 'processing', 'delivered', 'cancelled'];
+  try {
+    const { orderStatus } = req.body;
 
-        if (!orderStatus || !allowed.includes(orderStatus)) {
-            return res.status(400).json({
-                success: false,
-                message: `orderStatus must be one of: ${allowed.join(', ')}`
-            });
-        }
+    const allowed = [
+      "pending",
+      "processing",
+      "delivered",
+      "cancelled",
+    ];
 
-        const order = await Order.findById(req.params.id);
-
-        if (!order) {
-            return res.status(404).json({
-                success: false,
-                message: 'Order not found'
-            });
-        }
-
-        order.orderStatus = orderStatus;
-        await order.save();
-
-        return res.status(200).json({
-            success: true,
-            message: 'Order status updated',
-            order
-        });
-    } catch (error) {
-        console.error('Update order status error:', error);
-        return res.status(500).json({
-            success: false,
-            message: 'Error updating order status',
-            error: error.message
-        });
+    if (!orderStatus || !allowed.includes(orderStatus)) {
+      return res.status(400).json({
+        success: false,
+        message: `orderStatus must be one of: ${allowed.join(", ")}`,
+      });
     }
+
+    const order = await Order.findById(req.params.id);
+
+    if (!order) {
+      return res.status(404).json({
+        success: false,
+        message: "Order not found",
+      });
+    }
+
+    const previousStatus = order.orderStatus || "pending";
+
+    // Prevent duplicate updates and emails.
+    if (previousStatus === orderStatus) {
+      return res.status(200).json({
+        success: true,
+        message: "Order already has this status.",
+        order,
+        notificationSent: null,
+      });
+    }
+
+    // Define allowed status transitions.
+    const allowedTransitions = {
+      pending: ["processing", "cancelled"],
+      processing: ["delivered", "cancelled"],
+      delivered: [],
+      cancelled: [],
+    };
+
+    if (!allowedTransitions[previousStatus]?.includes(orderStatus)) {
+      return res.status(400).json({
+        success: false,
+        message: `Cannot change order status from ${previousStatus} to ${orderStatus}.`,
+      });
+    }
+
+    // Record the actual status change.
+    order.orderStatus = orderStatus;
+
+    order.orderStatusHistory.push({
+      status: orderStatus,
+      changedAt: new Date(),
+    });
+
+    // Save status first. Payment status remains unchanged.
+    await order.save();
+
+    let notificationSent = false;
+    let notificationMessage = "Order updated, but email notification failed.";
+
+    try {
+      const customer = await User.findById(order.userId).select(
+        "name email"
+      );
+
+      if (!customer?.email) {
+        throw new Error("Customer email not found.");
+      }
+
+      await sendOrderStatusEmail(
+        customer.email,
+        customer.name,
+        order.purchaseOrderId || order._id.toString(),
+        orderStatus
+      );
+
+      notificationSent = true;
+      notificationMessage = "Customer email notification sent.";
+    } catch (emailError) {
+      console.error("Order notification failed:", emailError);
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Order status updated successfully.",
+      order,
+      notificationSent,
+      notificationMessage,
+    });
+  } catch (error) {
+    console.error("Update order status error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Error updating order status",
+      error: error.message,
+    });
+  }
 };
+
 
 // ADMIN ANALYTICS
 export const getAdminAnalytics = async (req, res) => {

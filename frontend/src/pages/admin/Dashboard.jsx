@@ -3,39 +3,23 @@ import { useEffect, useState } from "react";
 import axios from "axios";
 import { Link } from "react-router-dom";
 import toast from "react-hot-toast";
+import {
+  Package,
+  Users,
+  Wallet,
+  AlertTriangle,
+  Plus,
+  Store,
+  RefreshCw,
+  ArrowRight,
+  TrendingUp,
+} from "lucide-react";
 
 const formatCurrency = (amount = 0) =>
   "रू " +
   new Intl.NumberFormat("en-IN", {
     maximumFractionDigits: 0,
   }).format(Number(amount) || 0);
-
-function StatCard({ title, value, description, icon, accent = "red" }) {
-  const accents = {
-    red: "bg-red-50 text-[#BE1E2D]",
-    blue: "bg-blue-50 text-blue-600",
-    green: "bg-emerald-50 text-emerald-600",
-    amber: "bg-amber-50 text-amber-600",
-  };
-
-  return (
-    <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
-      <div className="flex items-start justify-between">
-        <div>
-          <p className="text-sm font-medium text-gray-500">{title}</p>
-          <h3 className="mt-3 text-2xl font-bold text-gray-900">
-            {value}
-          </h3>
-          <p className="mt-2 text-xs text-gray-500">{description}</p>
-        </div>
-
-        <div className={`flex h-11 w-11 items-center justify-center rounded-xl text-xl ${accents[accent]}`}>
-          {icon}
-        </div>
-      </div>
-    </div>
-  );
-}
 
 function Dashboard() {
   const [user, setUser] = useState(null);
@@ -57,8 +41,11 @@ function Dashboard() {
 
   const fetchDashboardData = async (isRefresh = false) => {
     try {
-      if (isRefresh) setRefreshing(true);
-      else setLoading(true);
+      if (isRefresh) {
+        setRefreshing(true);
+      } else {
+        setLoading(true);
+      }
 
       setError("");
 
@@ -67,14 +54,14 @@ function Dashboard() {
         axios.get("/products/admin/stats", { withCredentials: true }),
       ]);
 
-      const dashboardUser = userRes.data.user || userRes.data;
       const data = statsRes.data;
 
       if (data.success === false) {
-        throw new Error(data.message || "Unable to load dashboard data");
+        throw new Error(data.message || "Failed to load dashboard.");
       }
 
-      setUser(dashboardUser);
+      setUser(userRes.data.user || userRes.data);
+
       setStats({
         totalProducts: data.totalProducts || 0,
         totalUsers: data.totalUsers || 0,
@@ -87,9 +74,12 @@ function Dashboard() {
       setRecentProducts(data.recentProducts || []);
       setRecentUsers(data.recentUsers || []);
     } catch (err) {
-      console.error("Dashboard error:", err);
+      console.error("Dashboard fetch error:", err);
+
       const message =
-        err.response?.data?.message || "Failed to load dashboard data";
+        err.response?.data?.message ||
+        err.message ||
+        "Failed to load dashboard.";
 
       setError(message);
       toast.error(message);
@@ -103,326 +93,381 @@ function Dashboard() {
     fetchDashboardData();
   }, []);
 
-  const getInitials = (name = "") =>
-    name
-      .split(" ")
-      .filter(Boolean)
-      .map((part) => part[0])
-      .join("")
-      .slice(0, 2)
-      .toUpperCase();
-
   if (loading) {
     return (
-      <div className="flex min-h-[400px] items-center justify-center">
-        <div className="h-10 w-10 animate-spin rounded-full border-4 border-gray-200 border-t-[#BE1E2D]" />
+      <div className="flex min-h-[60vh] items-center justify-center">
+        <div className="text-center">
+          <div className="mx-auto h-10 w-10 animate-spin rounded-full border-4 border-gray-200 border-t-blue-600" />
+          <p className="mt-4 text-sm font-medium text-gray-500">
+            Loading dashboard...
+          </p>
+        </div>
       </div>
     );
   }
 
-  return (
-    <div className="space-y-7">
-      {/* Header */}
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div>
-          <p className="text-sm font-medium text-[#BE1E2D]">
-            ADMINISTRATION
-          </p>
-          <h1 className="mt-1 text-2xl font-bold text-gray-900">
-            Dashboard
-          </h1>
-          <p className="mt-1 text-sm text-gray-500">
-            Welcome back, {user?.name || "Admin"}. Here's what's happening
-            with your store.
-          </p>
-        </div>
+  const statCards = [
+    {
+      label: "Total Products",
+      value: stats.totalProducts,
+      subtext: `${stats.totalCategories} categories`,
+      icon: <Package size={21} strokeWidth={1.8} />,
+      iconColor: "text-blue-600",
+      iconBg: "bg-blue-50",
+      accent: "border-l-blue-500",
+    },
+    {
+      label: "Total Users",
+      value: stats.totalUsers,
+      subtext: "Registered accounts",
+      icon: <Users size={21} strokeWidth={1.8} />,
+      iconColor: "text-violet-600",
+      iconBg: "bg-violet-50",
+      accent: "border-l-violet-500",
+    },
+    {
+      label: "Inventory Value",
+      value: formatCurrency(stats.totalValue),
+      subtext: "Current stock value",
+      icon: <Wallet size={21} strokeWidth={1.8} />,
+      iconColor: "text-emerald-600",
+      iconBg: "bg-emerald-50",
+      accent: "border-l-emerald-500",
+    },
+    {
+      label: "Out of Stock",
+      value: stats.outOfStock,
+      subtext: stats.outOfStock > 0 ? "Needs attention" : "No stock issues",
+      icon: <AlertTriangle size={21} strokeWidth={1.8} />,
+      iconColor: "text-amber-600",
+      iconBg: "bg-amber-50",
+      accent: "border-l-amber-500",
+    },
+  ];
 
-        <button
-          onClick={() => fetchDashboardData(true)}
-          disabled={refreshing}
-          className="inline-flex items-center justify-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 transition hover:bg-gray-50 disabled:opacity-60"
-        >
-          <span className={refreshing ? "animate-spin" : ""}>↻</span>
-          {refreshing ? "Refreshing..." : "Refresh"}
-        </button>
+  const quickActions = [
+    {
+      title: "Add Product",
+      description: "Create a new product listing",
+      path: "/admin/add-product",
+      icon: <Plus size={24} strokeWidth={1.8} />,
+    },
+    {
+      title: "Manage Users",
+      description: `${stats.totalUsers} registered users`,
+      path: "/admin/users",
+      icon: <Users size={24} strokeWidth={1.8} />,
+    },
+    {
+      title: "View Store",
+      description: "Visit your public storefront",
+      path: "/",
+      icon: <Store size={24} strokeWidth={1.8} />,
+    },
+  ];
+
+  return (
+    <div className="space-y-6">
+
+      {/* Welcome Banner */}
+      <div className="relative overflow-hidden rounded-xl bg-gradient-to-r from-slate-800 to-slate-700 px-6 py-8 text-white shadow-sm sm:px-8 lg:py-10">
+        <div className="pointer-events-none absolute -right-12 -top-20 h-64 w-64 rounded-full bg-blue-400/10 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-24 right-1/3 h-64 w-64 rounded-full bg-blue-300/10 blur-3xl" />
+
+        <div className="relative flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
+          <div>
+            <div className="mb-3 flex items-center gap-2">
+              <span className="h-2 w-2 rounded-full bg-emerald-400" />
+              <span className="text-xs font-semibold uppercase tracking-[0.15em] text-slate-300">
+                Admin Overview
+              </span>
+            </div>
+
+            <h2 className="text-2xl font-bold sm:text-3xl">
+              Welcome back, {user?.name?.split(" ")[0] || "Admin"}
+            </h2>
+
+            <p className="mt-2 text-sm text-slate-300">
+              Here's what's happening with your store today.
+            </p>
+
+            <div className="mt-5 flex flex-wrap items-center gap-5 text-sm">
+              <div className="flex items-center gap-2 text-slate-200">
+                <Package size={16} className="text-blue-300" />
+                {stats.totalProducts} Products
+              </div>
+
+              <div className="flex items-center gap-2 text-slate-200">
+                <Users size={16} className="text-blue-300" />
+                {stats.totalUsers} Users
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              onClick={() => fetchDashboardData(true)}
+              disabled={refreshing}
+              className="inline-flex items-center rounded-lg border border-slate-500 bg-slate-700 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-slate-600 disabled:opacity-60"
+            >
+              <RefreshCw
+                size={16}
+                className={`mr-2 ${refreshing ? "animate-spin" : ""}`}
+              />
+              {refreshing ? "Refreshing..." : "Refresh"}
+            </button>
+
+            <Link
+              to="/admin/add-product"
+              className="inline-flex items-center rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700"
+            >
+              <Plus size={17} className="mr-1.5" />
+              Add Product
+            </Link>
+          </div>
+        </div>
       </div>
 
+      {/* Error Message */}
       {error && (
-        <div className="flex flex-col justify-between gap-3 rounded-lg border border-red-200 bg-red-50 p-4 sm:flex-row sm:items-center">
-          <p className="text-sm text-red-700">{error}</p>
+        <div className="flex items-center gap-3 rounded-xl border border-red-200 bg-white p-4 shadow-sm">
+          <AlertTriangle size={19} className="shrink-0 text-red-600" />
+          <p className="text-sm font-medium text-gray-700">{error}</p>
+
           <button
-            onClick={() => fetchDashboardData()}
-            className="text-sm font-semibold text-[#BE1E2D] hover:underline"
+            onClick={() => fetchDashboardData(true)}
+            className="ml-auto rounded-lg bg-gray-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-gray-700"
           >
-            Try again
+            Retry
           </button>
         </div>
       )}
 
-      {/* Overview cards */}
+      {/* Statistics Cards */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {statCards.map((stat) => (
+          <div
+            key={stat.label}
+            className={`rounded-xl border border-gray-200 border-l-4 ${stat.accent} bg-white p-5 shadow-sm transition hover:shadow-md`}
+          >
+            <div className="mb-4 flex items-center justify-between">
+              <div className={`rounded-xl p-3 ${stat.iconBg} ${stat.iconColor}`}>
+                {stat.icon}
+              </div>
+
+              <TrendingUp size={17} className="text-gray-300" />
+            </div>
+
+            <p className="mb-1 break-words text-2xl font-bold text-gray-900">
+              {stat.value}
+            </p>
+
+            <p className="text-sm font-medium text-gray-600">
+              {stat.label}
+            </p>
+
+            <p className="mt-2 text-xs text-gray-400">
+              {stat.subtext}
+            </p>
+          </div>
+        ))}
+      </div>
+
+      {/* Quick Actions */}
       <section>
         <div className="mb-4">
-          <h2 className="text-lg font-semibold text-gray-900">
-            Store overview
-          </h2>
-          <p className="text-sm text-gray-500">
-            A quick summary of your store's current status.
+          <h3 className="text-lg font-bold text-gray-900">
+            Quick Actions
+          </h3>
+          <p className="mt-1 text-sm text-gray-500">
+            Frequently used management tools
           </p>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <StatCard
-            title="Total Products"
-            value={stats.totalProducts}
-            description="Products in your store"
-            icon="▣"
-            accent="red"
-          />
-          <StatCard
-            title="Total Customers"
-            value={stats.totalUsers}
-            description="Registered user accounts"
-            icon="♙"
-            accent="blue"
-          />
-          <StatCard
-            title="Inventory Value"
-            value={formatCurrency(stats.totalValue)}
-            description="Current stock value (price × stock)"
-            icon="◈"
-            accent="green"
-          />
-          <StatCard
-            title="Out of Stock"
-            value={stats.outOfStock}
-            description="Products with zero stock"
-            icon="!"
-            accent="amber"
-          />
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          {quickActions.map((item) => (
+            <Link
+              key={item.title}
+              to={item.path}
+              className="group rounded-xl border border-gray-200 bg-white p-5 shadow-sm transition hover:border-gray-400 hover:shadow-md sm:p-6"
+            >
+              <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-gray-100 text-gray-700 transition group-hover:bg-blue-50 group-hover:text-blue-600">
+                {item.icon}
+              </div>
+
+              <h3 className="mb-1 text-base font-bold text-gray-900">
+                {item.title}
+              </h3>
+
+              <p className="text-sm text-gray-500">
+                {item.description}
+              </p>
+
+              <ArrowRight
+                size={18}
+                className="mt-4 text-gray-400 transition group-hover:translate-x-1 group-hover:text-blue-600"
+              />
+            </Link>
+          ))}
         </div>
       </section>
 
-      {/* Inventory alerts */}
-      <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-        <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-          <div>
-            <h2 className="font-semibold text-gray-900">
-              Inventory status
-            </h2>
-            <p className="mt-1 text-sm text-gray-500">
-              Products that may need your attention.
-            </p>
-          </div>
-          <Link
-            to="/admin/products"
-            className="text-sm font-semibold text-[#BE1E2D] hover:underline"
-          >
-            Manage products →
-          </Link>
-        </div>
+      {/* Recent Products and Users */}
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
 
-        <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div className="flex items-center justify-between rounded-lg bg-amber-50 p-4">
+        {/* Recent Products */}
+        <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm sm:p-6">
+          <div className="mb-5 flex items-center justify-between">
             <div>
-              <p className="text-sm font-medium text-amber-800">
-                Low stock
-              </p>
-              <p className="mt-1 text-xs text-amber-700">
-                1 to 5 units remaining
+              <h3 className="text-lg font-bold text-gray-900">
+                Recent Products
+              </h3>
+              <p className="mt-1 text-sm text-gray-500">
+                {stats.totalProducts} products in your inventory
               </p>
             </div>
-            <span className="text-2xl font-bold text-amber-700">
-              {stats.lowStock}
-            </span>
-          </div>
 
-          <div className="flex items-center justify-between rounded-lg bg-red-50 p-4">
-            <div>
-              <p className="text-sm font-medium text-red-800">
-                Out of stock
-              </p>
-              <p className="mt-1 text-xs text-red-700">
-                Products unavailable
-              </p>
-            </div>
-            <span className="text-2xl font-bold text-red-700">
-              {stats.outOfStock}
-            </span>
-          </div>
-        </div>
-      </section>
-
-      {/* Recent products and users */}
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-        <section className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-          <div className="flex items-center justify-between border-b border-gray-100 px-5 py-4">
-            <div>
-              <h2 className="font-semibold text-gray-900">
-                Recent products
-              </h2>
-              <p className="mt-1 text-xs text-gray-500">
-                Latest products added to your store
-              </p>
-            </div>
             <Link
               to="/admin/products"
-              className="text-sm font-semibold text-[#BE1E2D] hover:underline"
+              className="inline-flex items-center text-sm font-semibold text-blue-600 transition hover:text-blue-700"
             >
-              View all
+              View All <ArrowRight size={15} className="ml-1" />
             </Link>
           </div>
 
-          <div className="divide-y divide-gray-100">
-            {recentProducts.length === 0 ? (
-              <p className="p-6 text-center text-sm text-gray-500">
-                No products available.
-              </p>
-            ) : (
-              recentProducts.map((product) => (
-                <div
-                  key={product._id}
-                  className="flex items-center gap-3 px-5 py-4"
-                >
-                  <div className="h-12 w-12 flex-shrink-0 overflow-hidden rounded-lg bg-gray-100">
-                    {product.image ? (
-                      <img
-                        src={product.image}
-                        alt={product.name}
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      <div className="flex h-full items-center justify-center text-gray-400">
-                        ▣
-                      </div>
-                    )}
-                  </div>
+          {recentProducts.length > 0 ? (
+            <div className="space-y-2">
+              {recentProducts.map((product) => {
+                const stock = Number(product.stock) || 0;
 
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold text-gray-900">
-                      {product.name}
-                    </p>
-                    <p className="mt-1 truncate text-xs text-gray-500">
-                      {product.category || "Uncategorized"}
-                    </p>
-                  </div>
+                const statusStyle =
+                  stock === 0
+                    ? "border-red-100 bg-red-50 text-red-600"
+                    : stock <= 5
+                      ? "border-amber-100 bg-amber-50 text-amber-700"
+                      : "border-emerald-100 bg-emerald-50 text-emerald-700";
 
-                  <div className="text-right">
-                    <p className="text-sm font-semibold text-gray-900">
-                      {formatCurrency(product.price)}
-                    </p>
-                    <p
-                      className={`mt-1 text-xs font-medium ${
-                        product.stock === 0
-                          ? "text-red-600"
-                          : product.stock <= 5
-                          ? "text-amber-600"
-                          : "text-emerald-600"
-                      }`}
-                    >
-                      {product.stock === 0
-                        ? "Out of stock"
-                        : `${product.stock} in stock`}
-                    </p>
+                const statusText =
+                  stock === 0
+                    ? "Out of stock"
+                    : stock <= 5
+                      ? "Low stock"
+                      : "In stock";
+
+                return (
+                  <div
+                    key={product._id}
+                    className="flex items-center gap-3 rounded-lg p-3 transition hover:bg-gray-50"
+                  >
+                    <div className="h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-gray-200 bg-gray-100">
+                      {product.image ? (
+                        <img
+                          src={product.image}
+                          alt={product.name}
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <div className="flex h-full items-center justify-center text-gray-400">
+                          <Package size={21} />
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold text-gray-900">
+                        {product.name}
+                      </p>
+                      <p className="mt-1 truncate text-xs text-gray-500">
+                        {product.category || "Uncategorized"}
+                      </p>
+                    </div>
+
+                    <div className="shrink-0 text-right">
+                      <p className="mb-1 text-sm font-bold text-gray-900">
+                        {formatCurrency(product.price)}
+                      </p>
+
+                      <span className={`inline-block rounded-full border px-2 py-1 text-[11px] font-semibold ${statusStyle}`}>
+                        {stock} · {statusText}
+                      </span>
+                    </div>
                   </div>
-                </div>
-              ))
-            )}
-          </div>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="py-10 text-center">
+              <Package size={28} className="mx-auto mb-3 text-gray-400" />
+              <p className="text-sm text-gray-500">No products yet</p>
+            </div>
+          )}
         </section>
 
-        <section className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-          <div className="flex items-center justify-between border-b border-gray-100 px-5 py-4">
+        {/* Recent Users */}
+        <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm sm:p-6">
+          <div className="mb-5 flex items-center justify-between">
             <div>
-              <h2 className="font-semibold text-gray-900">
-                Recent customers
-              </h2>
-              <p className="mt-1 text-xs text-gray-500">
-                Latest registered accounts
+              <h3 className="text-lg font-bold text-gray-900">
+                Recent Users
+              </h3>
+              <p className="mt-1 text-sm text-gray-500">
+                {stats.totalUsers} registered accounts
               </p>
             </div>
+
             <Link
               to="/admin/users"
-              className="text-sm font-semibold text-[#BE1E2D] hover:underline"
+              className="inline-flex items-center text-sm font-semibold text-blue-600 transition hover:text-blue-700"
             >
-              View all
+              View All <ArrowRight size={15} className="ml-1" />
             </Link>
           </div>
 
-          <div className="divide-y divide-gray-100">
-            {recentUsers.length === 0 ? (
-              <p className="p-6 text-center text-sm text-gray-500">
-                No customers available.
-              </p>
-            ) : (
-              recentUsers.map((customer) => (
+          {recentUsers.length > 0 ? (
+            <div className="space-y-2">
+              {recentUsers.map((customer) => (
                 <div
                   key={customer._id}
-                  className="flex items-center gap-3 px-5 py-4"
+                  className="flex items-center gap-3 rounded-lg p-3 transition hover:bg-gray-50"
                 >
-                  <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full bg-red-50 text-sm font-bold text-[#BE1E2D]">
-                    {getInitials(customer.name)}
+                  <div
+                    className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-sm font-bold ${
+                      customer.role === "admin"
+                        ? "bg-blue-50 text-blue-600"
+                        : "bg-gray-100 text-gray-600"
+                    }`}
+                  >
+                    {customer.name?.charAt(0)?.toUpperCase() || "?"}
                   </div>
 
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold text-gray-900">
                       {customer.name || "Unnamed user"}
                     </p>
-                    <p className="truncate text-xs text-gray-500">
+                    <p className="mt-1 truncate text-xs text-gray-500">
                       {customer.email}
                     </p>
                   </div>
 
                   <span
-                    className={`rounded-full px-2.5 py-1 text-xs font-medium ${
+                    className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
                       customer.role === "admin"
-                        ? "bg-purple-50 text-purple-700"
+                        ? "bg-blue-50 text-blue-600"
                         : "bg-gray-100 text-gray-600"
                     }`}
                   >
                     {customer.role || "user"}
                   </span>
                 </div>
-              ))
-            )}
-          </div>
+              ))}
+            </div>
+          ) : (
+            <div className="py-10 text-center">
+              <Users size={28} className="mx-auto mb-3 text-gray-400" />
+              <p className="text-sm text-gray-500">No users yet</p>
+            </div>
+          )}
         </section>
-      </div>
-
-      {/* Quick links */}
-      <section>
-        <div className="mb-4">
-          <h2 className="text-lg font-semibold text-gray-900">
-            Quick access
-          </h2>
-          <p className="text-sm text-gray-500">
-            Go directly to the areas you manage most.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {[
-            { label: "Products", detail: "Manage store products", path: "/admin/products" },
-            { label: "Orders", detail: "Review customer orders", path: "/admin/orders" },
-            { label: "Categories", detail: "Organize product categories", path: "/admin/categories" },
-            { label: "Analytics", detail: "Review store performance", path: "/admin/analytics" },
-          ].map((item) => (
-            <Link
-              key={item.label}
-              to={item.path}
-              className="group rounded-xl border border-gray-200 bg-white p-4 transition hover:border-[#BE1E2D] hover:shadow-sm"
-            >
-              <p className="font-semibold text-gray-900 group-hover:text-[#BE1E2D]">
-                {item.label}
-                <span className="ml-2">→</span>
-              </p>
-              <p className="mt-1 text-sm text-gray-500">{item.detail}</p>
-            </Link>
-          ))}
-        </div>
-      </section>
-
-      <div className="text-right text-xs text-gray-400">
-        Categories in store: {stats.totalCategories}
       </div>
     </div>
   );

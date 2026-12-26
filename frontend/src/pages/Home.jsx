@@ -1,23 +1,53 @@
+
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import axios from "axios";
 import ProductCard from "../components/ProductCard.jsx";
+import Footer from "../components/Footer.jsx";
+
+const categories = [
+  { name: "Smartphones", subtitle: "Mobile essentials", number: "01" },
+  { name: "Laptops", subtitle: "Power and productivity", number: "02" },
+  { name: "Audio", subtitle: "Sound without limits", number: "03" },
+  { name: "Wearables", subtitle: "Technology on the go", number: "04" },
+  { name: "Smart Home", subtitle: "A smarter lifestyle", number: "05" },
+  { name: "Gaming", subtitle: "Play without limits", number: "06" },
+  { name: "Cameras", subtitle: "Capture every detail", number: "07" },
+  { name: "Accessories", subtitle: "Complete your setup", number: "08" },
+];
+
+const categoryImages = {
+  Smartphones:
+    "https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?w=700&q=85",
+  Laptops:
+    "https://images.unsplash.com/photo-1496181133206-80ce9b88a853?w=700&q=85",
+  Audio:
+    "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=700&q=85",
+  Wearables:
+    "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=700&q=85",
+  "Smart Home":
+    "https://images.unsplash.com/photo-1558002038-1055907df827?w=700&q=85",
+  Gaming:
+    "https://images.unsplash.com/photo-1593305841991-05c297ba4575?w=700&q=85",
+  Cameras:
+    "https://images.unsplash.com/photo-1516035069371-29a1b244cc32?w=700&q=85",
+  Accessories:
+    "https://images.unsplash.com/photo-1546868871-7041f2a55e12?w=700&q=85",
+};
 
 export default function Home() {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
-  const [currentBanner, setCurrentBanner] = useState(0);
 
   useEffect(() => {
     const fetchProducts = async () => {
       try {
         const res = await axios.get("/products");
-        // Handle the new API response format
+
         if (res.data.success) {
           setProducts(res.data.products);
         } else if (Array.isArray(res.data)) {
-          // Fallback for old API format
           setProducts(res.data);
         } else {
           setProducts([]);
@@ -29,431 +59,465 @@ export default function Home() {
         setLoading(false);
       }
     };
+
     fetchProducts();
   }, []);
 
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setCurrentBanner((prev) => (prev + 1) % 3);
-    }, 5000);
-    return () => clearInterval(interval);
-  }, []);
-
-  // Safely filter products - ensure products is an array
-  const filtered = Array.isArray(products) ? products.filter((p) =>
-    p.name?.toLowerCase().includes(search.toLowerCase())
-  ) : [];
+  const filtered = Array.isArray(products)
+    ? products.filter((p) =>
+        p.name?.toLowerCase().includes(search.toLowerCase())
+      )
+    : [];
 
   const featuredProducts = filtered.slice(0, 8);
-  const newArrivals = Array.isArray(products) ? [...products].slice(-4).reverse() : [];
 
-  
+  const newArrivals = Array.isArray(products)
+    ? [...products].slice(-4).reverse()
+    : [];
 
   return (
-    <div className="min-h-screen bg-white overflow-hidden">
-      
-    
+    <main className="overflow-hidden bg-white text-[#080808]">
+      {/* HERO SECTION */}
+      <section className="relative overflow-hidden bg-[#080808] text-white">
+        <div className="absolute -right-40 -top-40 h-[600px] w-[600px] rounded-full border border-white/[0.07]" />
+        <div className="absolute -right-20 -top-20 h-[400px] w-[400px] rounded-full border border-white/[0.07]" />
 
-      {/* ========== SECTION 2: HERO SECTION - COMPACT & FITS WITHOUT SCROLLING ========== */}
-      <section className="relative bg-white text-gray-900 overflow-hidden border-b border-gray-100">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 lg:py-14 relative z-10">
-          <div className="grid lg:grid-cols-2 gap-10 items-center">
-            <div className="space-y-5">
-              <div className="inline-flex items-center gap-2 bg-red-50 rounded-full px-4 py-2 text-sm font-medium border border-red-100">
-                <span className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></span>
-                <span className="text-gray-700 font-semibold">New Collection 2026</span>
+        <div className="relative mx-auto grid max-w-7xl items-center gap-12 px-5 py-20 sm:px-8 sm:py-28 lg:grid-cols-[1fr_1.1fr] lg:px-10 lg:py-32">
+          <div className="relative z-10">
+            <p className="mb-8 flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.3em] text-white/50">
+              <span className="h-px w-9 bg-white" />
+              Technology for everyone.
+            </p>
+
+            <h1 className="max-w-2xl text-6xl font-semibold leading-[0.95] tracking-[-0.065em] sm:text-7xl lg:text-[88px]">
+              Own your
+              <br />
+              <span className="text-white/45">next</span> upgrade.
+            </h1>
+
+            <p className="mt-8 max-w-md text-sm leading-8 text-white/55 sm:text-base">
+              Discover technology that does more than keep up. Explore
+              thoughtfully selected gadgets for the way you work, create
+              and live.
+            </p>
+
+            <div className="mt-10 flex flex-wrap items-center gap-4">
+              <Link
+                to="/products"
+                className="group flex items-center gap-5 rounded-lg bg-white px-7 py-4 text-sm font-semibold text-black transition-colors duration-300 hover:bg-gray-200"
+              >
+                Explore collection
+                <span className="transition-transform group-hover:translate-x-1">
+                  ↗
+                </span>
+              </Link>
+
+              <Link
+                to="/new-arrivals"
+                className="rounded-lg border border-white/30 px-7 py-4 text-sm font-medium text-white transition-colors duration-300 hover:border-white hover:bg-white hover:text-black"
+              >
+                New arrivals
+              </Link>
+            </div>
+
+            <div className="mt-16 flex items-center gap-8 border-t border-white/15 pt-7">
+              <div>
+                <p className="text-2xl font-semibold">08</p>
+                <p className="mt-1 text-[10px] uppercase tracking-[0.2em] text-white/40">
+                  Categories
+                </p>
               </div>
 
-              <h1 className="text-4xl lg:text-6xl font-black leading-tight tracking-tight text-gray-900">
-                Discover
-                <br />
-                <span className="text-primary-600">Next-Gen</span>
-                <br />
-                Gadgets
-              </h1>
+              <div className="h-10 w-px bg-white/20" />
 
-              <p className="text-base lg:text-lg text-gray-600 max-w-lg leading-relaxed">
-                Shop the latest tech with exclusive deals. From smartphones to smart homes — we have everything you need.
+              <div>
+                <p className="text-2xl font-semibold">∞</p>
+                <p className="mt-1 text-[10px] uppercase tracking-[0.2em] text-white/40">
+                  Possibilities
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="relative">
+            <div className="relative min-h-[400px] overflow-hidden rounded-[28px] bg-[#1A1A1A] sm:min-h-[530px]">
+              <img
+                src="https://images.unsplash.com/photo-1498049794561-7780e7231661?w=1400&q=90"
+                alt="Modern technology and electronic devices"
+                className="absolute inset-0 h-full w-full object-cover opacity-80"
+              />
+
+              <div className="absolute inset-0 bg-gradient-to-t from-black via-black/10 to-black/10" />
+
+              <div className="absolute left-7 top-7">
+                <span className="rounded-full border border-white/30 px-4 py-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-white">
+                  GADGETHUB / 2026
+                </span>
+              </div>
+
+              <div className="absolute bottom-8 left-7 right-7 flex items-end justify-between gap-4">
+                <div>
+                  <p className="text-xs uppercase tracking-[0.2em] text-white/60">
+                    Technology, reimagined.
+                  </p>
+                  <h2 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">
+                    Make it yours.
+                  </h2>
+                </div>
+                <span className="text-sm text-white/60">01 — 08</span>
+              </div>
+            </div>
+
+            <div className="absolute -bottom-5 -left-4 hidden rounded-2xl bg-white p-5 text-black shadow-2xl sm:block">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-black/45">
+                Curated for you
+              </p>
+              <p className="mt-2 text-sm font-semibold">
+                Find your next favourite.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* INTRODUCTION */}
+      <section className="bg-white px-5 py-12 sm:px-8 lg:px-10">
+        <div className="mx-auto flex max-w-7xl flex-col justify-between gap-5 border-b border-black/10 pb-10 sm:flex-row sm:items-center">
+          <h2 className="max-w-xl text-2xl font-semibold tracking-tight sm:text-3xl">
+            Good technology should feel like an upgrade to everyday life.
+          </h2>
+
+          <p className="max-w-sm text-sm leading-7 text-black/50">
+            From everyday essentials to your next big upgrade, explore
+            technology made for modern living.
+          </p>
+        </div>
+      </section>
+
+      {/* CATEGORIES */}
+      <section className="bg-white px-5 py-16 sm:px-8 sm:py-24 lg:px-10">
+        <div className="mx-auto max-w-7xl">
+          <div className="mb-12 flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
+            <div>
+              <p className="mb-4 text-xs font-bold uppercase tracking-[0.25em] text-black/45">
+                01 / Explore
               </p>
 
-              <div className="flex flex-col sm:flex-row gap-3 pt-2">
-                <Link
-                  to="/products"
-                  className="group inline-flex items-center justify-center bg-primary-600 text-white px-7 py-4 rounded-full font-bold text-base hover:bg-primary-700 transition-all duration-300 shadow-lg hover:shadow-xl transform hover:scale-105 active:scale-95"
-                >
-                  Shop Now
-                  <span className="ml-2 group-hover:translate-x-1 transition-transform duration-300">→</span>
-                </Link>
-               
-              </div>
-
-              <div className="flex flex-wrap items-center gap-6 text-gray-500 text-xs pt-3">
-                <div className="flex items-center space-x-2">
-                  <span className="text-xl">🚚</span>
-                  <span className="font-medium">Free Shipping</span>
-                </div>
-                <div className="flex items-center space-x-2">
-                  <span className="text-xl">🔒</span>
-                  <span className="font-medium">Secure Payment</span>
-                </div>
-                <div className="flex items-center space-x-2">
-                  <span className="text-xl">↩️</span>
-                  <span className="font-medium">30-Day Returns</span>
-                </div>
-              </div>
+              <h2 className="text-4xl font-semibold tracking-[-0.05em] sm:text-5xl">
+                Find your category.
+              </h2>
             </div>
 
-            <div className="hidden lg:flex justify-center">
-              <div className="relative">
-                <div className="absolute inset-0 bg-primary-100 rounded-full blur-3xl opacity-50"></div>
-                <div className="relative bg-white rounded-2xl p-6 border border-gray-100 shadow-xl">
-                  <div className="text-center">
-                  <img
-                      src="./image.png"
-                      alt=""
-                      className="w-full h-50 object-cover rounded-lg mb-4"
-                    />
-                    <p className="text-2xl font-bold text-gray-900 mb-2">Premium Tech</p>
-                    <p className="text-gray-500 text-base mb-3">Starting from रू 49</p>
-                    <div className="flex justify-center gap-2">
-                      <span className="w-2 h-2 bg-primary-500 rounded-full"></span>
-                      <span className="w-2 h-2 bg-blue-500 rounded-full"></span>
-                      <span className="w-2 h-2 bg-purple-500 rounded-full"></span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ========== SECTION 3: FEATURES SECTION ========== */}
-      <section className="py-16 bg-gray-50">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid md:grid-cols-3 gap-6">
-            {[
-              { icon: "🚚", title: "Free Delivery", desc: "On orders above रू 50" },
-              { icon: "💯", title: "Quality Assurance", desc: "100% genuine products" },
-              { icon: "💬", title: "24/7 Support", desc: "Dedicated customer service" },
-            ].map((feature, i) => (
-              <div key={i} className="group text-center p-8 rounded-2xl bg-white hover:shadow-xl transition-all duration-300 border border-gray-100 hover:border-primary-200 hover:-translate-y-1">
-                <span className="text-5xl block mb-4 group-hover:scale-110 transition-transform duration-300 inline-block">{feature.icon}</span>
-                <h3 className="text-xl font-bold text-gray-900 mb-2">{feature.title}</h3>
-                <p className="text-gray-500">{feature.desc}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ========== SECTION 4: CATEGORIES SECTION ========== */}
-      <section className="py-16 bg-white">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-10">
-            <span className="text-primary-600 font-semibold text-xs uppercase tracking-widest mb-3 block">Explore</span>
-            <h2 className="text-5xl lg:text-4xl font-black text-gray-900 mb-4">
-              Shop by <span className="text-primary-600">Category</span>
-            </h2>
-            <p className="text-gray-500 max-w-2xl mx-auto text-base">
-              Browse our wide range of categories curated just for you
-            </p>
+            <Link
+              to="/products"
+              className="group flex w-fit items-center gap-3 rounded-lg px-4 py-3 text-sm font-semibold transition-colors hover:bg-gray-100"
+            >
+              All products <span>↗</span>
+            </Link>
           </div>
 
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            {[
-              { icon: "📱", name: "Smartphones", count: "120+ items" },
-              { icon: "💻", name: "Laptops", count: "85+ items" },
-              { icon: "🎧", name: "Audio", count: "200+ items" },
-              { icon: "⌚", name: "Wearables", count: "65+ items" },
-              { icon: "🏠", name: "Smart Home", count: "95+ items" },
-              { icon: "🎮", name: "Gaming", count: "150+ items" },
-              { icon: "📷", name: "Cameras", count: "70+ items" },
-              { icon: "🔌", name: "Accessories", count: "300+ items" },
-            ].map((cat, i) => (
+          <div className="grid grid-cols-2 gap-4 sm:gap-6 lg:grid-cols-4">
+            {categories.map((category) => (
               <Link
-                key={i}
-                to={`/products?category=${cat.name}`}
-                className="group bg-white rounded-2xl p-6 text-center hover:shadow-lg transition-all duration-300 border border-gray-100 hover:border-primary-300 hover:-translate-y-1"
+                key={category.name}
+                to={`/products?category=${encodeURIComponent(category.name)}`}
+                className="group overflow-hidden rounded-[20px] bg-[#E8E8E8] transition-colors duration-300 hover:bg-black hover:text-white"
               >
-                <span className="text-4xl block mb-3 group-hover:scale-110 transition-transform duration-300 inline-block">
-                  {cat.icon}
-                </span>
-                <h3 className="font-bold text-gray-900 group-hover:text-primary-600 transition-colors text-sm sm:text-base">{cat.name}</h3>
-                <p className="text-xs text-gray-500 mt-1 font-medium">{cat.count}</p>
+                <div className="relative h-40 overflow-hidden bg-[#E8E8E8] sm:h-52">
+                  <img
+                    src={categoryImages[category.name]}
+                    alt={category.name}
+                    loading="lazy"
+                    className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                  />
+
+                  <span className="absolute right-4 top-4 rounded-full bg-white px-3 py-1.5 text-[10px] font-semibold text-black transition-colors group-hover:bg-black group-hover:text-white">
+                    {category.number}
+                  </span>
+
+                  <span className="absolute bottom-4 right-4 flex h-9 w-9 items-center justify-center rounded-full bg-white text-black transition-colors group-hover:bg-black group-hover:text-white">
+                    ↗
+                  </span>
+                </div>
+
+                <div className="p-4 sm:p-5">
+                  <h3 className="text-base font-semibold sm:text-lg">
+                    {category.name}
+                  </h3>
+
+                  <p className="mt-1 text-xs text-black/50 transition-colors group-hover:text-white/60">
+                    {category.subtitle}
+                  </p>
+                </div>
               </Link>
             ))}
           </div>
         </div>
       </section>
 
-      {/* ========== SECTION 5: FEATURED PRODUCTS ========== */}
-      <section className="py-16 bg-gray-50">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-
-          <div className="text-center mb-10">
-            <span className="text-primary-600 font-semibold text-xs uppercase tracking-widest mb-3 block">Handpicked</span>
-            <h2 className="text-4xl lg:text-4xl font-black text-gray-900 mb-4">
-              Featured <span className="text-primary-600">Products</span>
-            </h2>
-            <p className="text-gray-500 max-w-2xl mx-auto text-base">
-              Discover our handpicked selection of top-rated gadgets and accessories
+      {/* COLLECTION BANNER */}
+      <section className="bg-[#080808] px-5 py-20 text-white sm:px-8 sm:py-28 lg:px-10">
+        <div className="mx-auto grid max-w-7xl items-center gap-12 lg:grid-cols-2">
+          <div>
+            <p className="mb-5 text-xs font-semibold uppercase tracking-[0.25em] text-white/45">
+              02 / The collection
             </p>
+
+            <h2 className="max-w-xl text-5xl font-semibold leading-[1.05] tracking-[-0.06em] sm:text-6xl">
+              Not just gadgets.
+              <br />
+              <span className="text-white/40">Your next obsession.</span>
+            </h2>
+
+            <p className="mt-7 max-w-md text-sm leading-8 text-white/50">
+              Explore a collection of electronics and accessories designed
+              to make your everyday experience better.
+            </p>
+
+            <Link
+              to="/products"
+              className="group mt-9 inline-flex items-center gap-5 rounded-lg bg-white px-7 py-4 text-sm font-semibold text-black transition-colors duration-300 hover:bg-gray-200"
+            >
+              Discover the collection
+              <span className="transition-transform group-hover:translate-x-1">
+                ↗
+              </span>
+            </Link>
           </div>
 
-          <div className="max-w-xl mx-auto mb-10">
-            <div className="relative">
+          <div className="relative min-h-[320px] overflow-hidden rounded-[24px] bg-[#222] sm:min-h-[430px]">
+            <img
+              src="https://images.unsplash.com/photo-1468495244123-6c6c332eeece?w=1200&q=85"
+              alt="Modern electronics collection"
+              loading="lazy"
+              className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 hover:scale-105"
+            />
+
+            <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
+
+            <div className="absolute bottom-7 left-7">
+              <p className="text-xs uppercase tracking-[0.2em] text-white/60">
+                GadgetHub
+              </p>
+              <p className="mt-2 text-2xl font-semibold">
+                Upgrade your everyday.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* FEATURED PRODUCTS */}
+      <section className="bg-[#E8E8E8] px-5 py-20 sm:px-8 sm:py-28 lg:px-10">
+        <div className="mx-auto max-w-7xl">
+          <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-end">
+            <div>
+              <p className="mb-4 text-xs font-bold uppercase tracking-[0.25em] text-black/45">
+                03 / The edit
+              </p>
+
+              <h2 className="text-4xl font-semibold tracking-[-0.05em] sm:text-5xl">
+                Featured finds.
+              </h2>
+
+              <p className="mt-4 text-sm text-black/50">
+                A closer look at some of our products.
+              </p>
+            </div>
+
+            <div className="w-full sm:max-w-xs">
               <input
                 type="text"
-                placeholder="Search products..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="w-full px-6 py-4 pl-14 rounded-full border-2 border-gray-200 hover:border-primary-300 focus:border-primary-600 focus:outline-none text-gray-900 bg-white shadow-md hover:shadow-lg focus:shadow-xl transition-all duration-300 text-base"
+                placeholder="Search products..."
+                className="w-full rounded-lg border border-black/10 bg-white px-5 py-4 text-sm text-black outline-none transition-colors placeholder:text-black/40 focus:border-black"
               />
-              <span className="absolute left-5 top-1/2 -translate-y-1/2 text-xl">🔍</span>
             </div>
           </div>
 
           {loading ? (
-            <div className="text-center py-12">
-              <div className="w-14 h-14 border-4 border-gray-200 border-t-primary-600 rounded-full animate-spin mx-auto"></div>
-              <p className="text-gray-500 mt-5 text-base">Loading amazing products...</p>
+            <div className="flex min-h-64 items-center justify-center">
+              <div className="h-9 w-9 animate-spin rounded-full border-2 border-black/10 border-t-black" />
             </div>
           ) : featuredProducts.length === 0 ? (
-            <div className="text-center py-12">
-              <span className="text-7xl block mb-5">📦</span>
-              <p className="text-gray-500 text-lg">No products found. Try a different search!</p>
+            <div className="mt-12 rounded-2xl bg-white px-6 py-20 text-center">
+              <h3 className="text-xl font-semibold">
+                No products found.
+              </h3>
+
+              <p className="mt-3 text-sm text-black/50">
+                Try another search term.
+              </p>
             </div>
           ) : (
-            <>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
-                {featuredProducts.map((p) => (
-                  <ProductCard key={p._id} product={p} />
-                ))}
-              </div>
-
-              {filtered.length > 8 && (
-                <div className="text-center mt-10">
-                  <Link
-                    to="/products"
-                    className="group inline-flex items-center bg-primary-600 text-white px-8 py-3 rounded-full font-bold text-base hover:bg-primary-700 transition-all duration-300 shadow-lg hover:shadow-xl transform hover:scale-105 active:scale-95"
-                  >
-                    View All Products
-                    <span className="ml-2 group-hover:translate-x-1 transition-transform duration-300">→</span>
-                  </Link>
-                </div>
-              )}
-            </>
+            <div className="mt-12 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+              {featuredProducts.map((product) => (
+                <ProductCard key={product._id} product={product} />
+              ))}
+            </div>
           )}
-        </div>
-      </section>
 
-      {/* ========== SECTION 6: DEALS & OFFERS ========== */}
-      <section className="py-16 bg-gray-900 text-white">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-10">
-            <span className="inline-flex items-center gap-2 bg-primary-600/20 rounded-full px-4 py-1.5 text-primary-300 text-xs font-semibold mb-4">
-              <span className="w-1.5 h-1.5 bg-primary-400 rounded-full animate-pulse"></span>
-              LIMITED TIME ONLY
-            </span>
-            <h2 className="text-4xl lg:text-4xl font-black mb-4">
-              🔥 Hot <span className="text-primary-400">Deals</span>
-            </h2>
-            <p className="text-gray-400 max-w-2xl mx-auto text-base">
-              Grab these exclusive offers before they're gone
-            </p>
-          </div>
-
-          <div className="grid md:grid-cols-3 gap-6">
-            {[
-              { discount: "50% OFF", title: "Smartphones", code: "PHONE50", color: "from-primary-600 to-red-700" },
-              { discount: "30% OFF", title: "Audio Devices", code: "AUDIO30", color: "from-purple-600 to-blue-700" },
-              { discount: "40% OFF", title: "Accessories", code: "ACC40", color: "from-blue-600 to-cyan-700" },
-            ].map((deal, i) => (
-              <div key={i} className={`group bg-gradient-to-br ${deal.color} rounded-2xl p-8 text-center hover:scale-105 hover:-translate-y-2 transition-all duration-500 shadow-xl`}>
-                <span className="text-4xl font-black block mb-3 drop-shadow-lg">{deal.discount}</span>
-                <h3 className="text-xl font-bold mb-4">{deal.title}</h3>
-                <p className="text-white/80 mb-5 text-sm">Use code:</p>
-                <span className="inline-block font-bold bg-white/10 backdrop-blur-md px-5 py-2 rounded-full text-base border border-white/20">
-                  {deal.code}
-                </span>
-                <Link
-                  to="/products"
-                  className="block mt-6 bg-white text-gray-900 px-6 py-2.5 rounded-full font-bold text-sm hover:bg-gray-100 transition-all duration-300 shadow-lg hover:shadow-xl"
-                >
-                  Shop Now →
-                </Link>
-              </div>
-            ))}
+          <div className="mt-12 text-center">
+            <Link
+              to="/products"
+              className="inline-flex items-center gap-4 rounded-lg bg-black px-8 py-4 text-sm font-semibold text-white transition-colors duration-300 hover:bg-gray-700"
+            >
+              View all products <span>↗</span>
+            </Link>
           </div>
         </div>
       </section>
 
-      {/* ========== SECTION 7: NEW ARRIVALS ========== */}
-      <section className="py-16 bg-white">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-10">
-            <span className="text-primary-600 font-semibold text-xs uppercase tracking-widest mb-3 block">JUST DROPPED</span>
-            <h2 className="text-4xl lg:text-4xl font-black text-gray-900 mb-4">
-              New <span className="text-primary-600">Arrivals</span>
-            </h2>
-            <p className="text-gray-500 max-w-2xl mx-auto text-base">
-              Be the first to get the latest gadgets
-            </p>
+      {/* NEW ARRIVALS */}
+      <section className="bg-white px-5 py-20 sm:px-8 sm:py-28 lg:px-10">
+        <div className="mx-auto max-w-7xl">
+          <div className="mb-12 flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
+            <div>
+              <p className="mb-4 text-xs font-bold uppercase tracking-[0.25em] text-black/45">
+                04 / Just landed
+              </p>
+
+              <h2 className="text-4xl font-semibold tracking-[-0.05em] sm:text-5xl">
+                Fresh arrivals.
+              </h2>
+
+              <p className="mt-4 text-sm text-black/50">
+                Take a look at the latest additions.
+              </p>
+            </div>
+
+            <Link
+              to="/new-arrivals"
+              className="group flex w-fit items-center gap-3 rounded-lg px-4 py-3 text-sm font-semibold transition-colors hover:bg-gray-100"
+            >
+              See what's new <span>↗</span>
+            </Link>
           </div>
 
-          {newArrivals.length > 0 ? (
-            <>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-                {newArrivals.map((p) => (
-                  <ProductCard key={p._id} product={p} />
-                ))}
-              </div>
-
-              {/* View All Button */}
-              <div className="text-center mt-10">
-                <Link
-                  to="/new-arrivals"
-                  className="inline-flex items-center gap-2 text-primary-600 font-semibold hover:text-primary-700 transition-colors duration-300 group"
-                >
-                  View All New Arrivals
-                  <span className="group-hover:translate-x-1 transition-transform duration-300">→</span>
-                </Link>
-              </div>
-            </>
+          {loading ? (
+            <div className="flex min-h-48 items-center justify-center">
+              <div className="h-9 w-9 animate-spin rounded-full border-2 border-black/10 border-t-black" />
+            </div>
+          ) : newArrivals.length > 0 ? (
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+              {newArrivals.map((product) => (
+                <ProductCard key={product._id} product={product} />
+              ))}
+            </div>
           ) : (
-            <div className="text-center py-12">
-              <span className="text-7xl block mb-5">📦</span>
-              <p className="text-gray-500 text-lg">New products coming soon!</p>
+            <div className="rounded-[24px] bg-[#E8E8E8] px-6 py-20 text-center">
+              <h3 className="text-xl font-semibold">
+                Something new is coming.
+              </h3>
+
+              <p className="mt-3 text-sm text-black/50">
+                Check back later for new products.
+              </p>
             </div>
           )}
         </div>
       </section>
 
-      {/* ========== SECTION 8: TESTIMONIALS ========== */}
-      <section className="py-16 bg-gray-50">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-10">
-            <span className="text-primary-600 font-semibold text-xs uppercase tracking-widest mb-3 block">Testimonials</span>
-            <h2 className="text-4xl lg:text-4xl font-black text-gray-900 mb-4">
-              What Our <span className="text-primary-600">Customers</span> Say
+      {/* FINAL CTA */}
+      <section className="bg-[#080808] px-5 py-20 text-white sm:px-8 sm:py-24 lg:px-10">
+        <div className="mx-auto flex max-w-7xl flex-col justify-between gap-10 sm:flex-row sm:items-center">
+          <div>
+            <p className="mb-5 text-xs font-semibold uppercase tracking-[0.25em] text-white/40">
+              Your next upgrade starts here
+            </p>
+
+            <h2 className="max-w-2xl text-4xl font-semibold tracking-[-0.05em] sm:text-5xl">
+              Ready to find your next favourite?
             </h2>
-            <p className="text-gray-500 max-w-2xl mx-auto text-base">
-              Trusted by thousands of happy customers
+
+            <p className="mt-5 text-sm text-white/50">
+              Explore the GadgetHub collection.
             </p>
           </div>
 
-          <div className="grid md:grid-cols-3 gap-6">
-            {[
-              { name: "Sita Sharma", role: "Verified Buyer", text: "Amazing quality products! The delivery was super fast and the packaging was excellent. Highly recommended!", rating: 5 },
-              { name: "Rajesh Thapa", role: "Tech Enthusiast", text: "Best online store for gadgets in Nepal. Great prices and authentic products. Will definitely shop again!", rating: 5 },
-              { name: "Anita Gurung", role: "Regular Customer", text: "Customer service is outstanding. They helped me choose the perfect laptop for my needs. Very satisfied!", rating: 4 },
-            ].map((testimonial, i) => (
-              <div key={i} className="bg-white rounded-2xl p-6 border border-gray-100 hover:shadow-xl hover:-translate-y-1 transition-all duration-300">
-                <div className="flex mb-4 gap-1">
-                  {[...Array(testimonial.rating)].map((_, j) => (
-                    <span key={j} className="text-yellow-500 text-lg">⭐</span>
-                  ))}
-                </div>
-                <p className="text-gray-600 mb-5 italic leading-relaxed text-sm">"{testimonial.text}"</p>
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 bg-primary-600 rounded-full flex items-center justify-center text-white font-bold text-base">
-                    {testimonial.name.charAt(0)}
-                  </div>
-                  <div>
-                    <p className="font-bold text-gray-900 text-sm">{testimonial.name}</p>
-                    <p className="text-xs text-gray-500">{testimonial.role}</p>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ========== SECTION 9: NEWSLETTER ========== */}
-      <section className="py-16 bg-white">
-        <div className="max-w-4xl mx-auto text-center px-4">
-          <div className="inline-block p-3 bg-red-50 rounded-full shadow-lg mb-6">
-            <span className="text-4xl">📧</span>
-          </div>
-          <h2 className="text-3xl lg:text-4xl font-black text-gray-900 mb-3">
-            Subscribe to Our Newsletter
-          </h2>
-          <p className="text-gray-500 mb-8 text-base max-w-md mx-auto">
-            Get the latest updates on new products and upcoming deals
-          </p>
-          <div className="flex flex-col sm:flex-row gap-3 max-w-lg mx-auto">
-            <input
-              type="email"
-              placeholder="Enter your email"
-              className="flex-1 px-6 py-4 rounded-full border-2 border-gray-200 hover:border-primary-300 focus:border-primary-600 text-gray-900 bg-white focus:outline-none focus:ring-4 focus:ring-red-100 transition-all duration-300 shadow-md text-base"
-            />
-            <button className="bg-primary-600 text-white px-8 py-4 rounded-full font-bold text-base hover:bg-primary-700 transition-all duration-300 shadow-lg hover:shadow-xl transform hover:scale-105 active:scale-95">
-              Subscribe
-            </button>
-          </div>
-        </div>
-      </section>
-
-      {/* ========== SECTION 10: CTA SECTION ========== */}
-      <section className="py-16 bg-primary-600 text-white">
-        <div className="max-w-4xl mx-auto text-center px-4">
-          <h2 className="text-4xl lg:text-4xl font-black mb-4 text-white">
-            Ready to Upgrade Your Tech?
-          </h2>
-          <p className="text-lg text-white/80 mb-8 font-light">Join thousands of satisfied customers today.</p>
           <Link
-            to="/register"
-            className="group inline-flex items-center bg-white text-primary-600 px-10 py-4 rounded-full font-bold text-lg hover:bg-gray-100 transition-all duration-300 shadow-xl transform hover:scale-105 active:scale-95"
+            to="/products"
+            className="group flex w-fit items-center gap-5 rounded-lg bg-white px-8 py-4 text-sm font-semibold text-black transition-colors duration-300 hover:bg-gray-200"
           >
-            Get Started Now
-            <span className="ml-2 group-hover:translate-x-1 transition-transform duration-300">🚀</span>
+            Start exploring
+            <span className="transition-transform group-hover:translate-x-1">
+              ↗
+            </span>
           </Link>
         </div>
       </section>
 
-      {/* ========== SECTION 11: FOOTER ========== */}
-      <footer className="bg-gray-900 text-gray-400 py-12">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid md:grid-cols-4 gap-8 mb-10">
+      {/* FOOTER
+      <footer className="bg-[#080808] px-5 pb-8 pt-14 text-white sm:px-8 lg:px-10">
+        <div className="mx-auto max-w-7xl">
+          <div className="grid gap-12 border-b border-white/15 pb-12 sm:grid-cols-2 lg:grid-cols-4">
             <div>
-              <div className="flex items-center gap-2 mb-4">
-                <span className="text-2xl">⚡</span>
-                <h3 className="text-white text-xl font-black">GadgetHubs</h3>
+              <Link
+                to="/"
+                className="text-2xl font-bold tracking-[-0.06em]"
+              >
+                GadgetHub.
+              </Link>
+
+              <p className="mt-5 max-w-xs text-sm leading-7 text-white/45">
+                A destination for modern gadgets, everyday essentials and
+                technology worth discovering.
+              </p>
+            </div>
+
+            <div>
+              <h3 className="text-xs font-bold uppercase tracking-[0.2em]">
+                Explore
+              </h3>
+
+              <div className="mt-6 flex flex-col gap-4 text-sm text-white/50">
+                <Link to="/" className="transition-colors hover:text-white">
+                  Home
+                </Link>
+                <Link to="/products" className="transition-colors hover:text-white">
+                  All Products
+                </Link>
+                <Link to="/new-arrivals" className="transition-colors hover:text-white">
+                  New Arrivals
+                </Link>
               </div>
-              <p className="text-sm leading-relaxed">Your one-stop shop for premium gadgets and tech accessories.</p>
             </div>
+
             <div>
-              <h4 className="text-white font-bold mb-4 text-xs uppercase tracking-wider">Quick Links</h4>
-              <ul className="space-y-2 text-sm">
-                <li><Link to="/products" className="hover:text-primary-400 transition-colors">→ Products</Link></li>
-                <li><Link to="/deals" className="hover:text-primary-400 transition-colors">→ Deals</Link></li>
-                <li><Link to="/new-arrivals" className="hover:text-primary-400 transition-colors">→ New Arrivals</Link></li>
-              </ul>
-            </div>
-            <div>
-              <h4 className="text-white font-bold mb-4 text-xs uppercase tracking-wider">Customer Service</h4>
-              <ul className="space-y-2 text-sm">
-                <li><a href="#" className="hover:text-primary-400 transition-colors">→ Contact Us</a></li>
-                <li><a href="#" className="hover:text-primary-400 transition-colors">→ Shipping Policy</a></li>
-                <li><a href="#" className="hover:text-primary-400 transition-colors">→ Returns & Exchanges</a></li>
-              </ul>
-            </div>
-            <div>
-              <h4 className="text-white font-bold mb-4 text-xs uppercase tracking-wider">Follow Us</h4>
-              <div className="flex space-x-3">
-                <a href="#" className="w-10 h-10 bg-gray-800 rounded-full flex items-center justify-center text-xl hover:bg-primary-600 hover:text-white transition-all duration-300">📘</a>
-                <a href="#" className="w-10 h-10 bg-gray-800 rounded-full flex items-center justify-center text-xl hover:bg-primary-600 hover:text-white transition-all duration-300">📷</a>
-                <a href="#" className="w-10 h-10 bg-gray-800 rounded-full flex items-center justify-center text-xl hover:bg-primary-600 hover:text-white transition-all duration-300">🐦</a>
+              <h3 className="text-xs font-bold uppercase tracking-[0.2em]">
+                Your Account
+              </h3>
+
+              <div className="mt-6 flex flex-col gap-4 text-sm text-white/50">
+                <Link to="/login" className="transition-colors hover:text-white">
+                  Login
+                </Link>
+                <Link to="/register" className="transition-colors hover:text-white">
+                  Create Account
+                </Link>
               </div>
+            </div>
+
+            <div>
+              <h3 className="text-xs font-bold uppercase tracking-[0.2em]">
+                GadgetHub
+              </h3>
+
+              <p className="mt-6 text-sm leading-7 text-white/45">
+                Discover. Explore. Upgrade.
+              </p>
             </div>
           </div>
-          <div className="border-t border-gray-800 pt-6 text-center">
-            <p className="text-gray-500 text-xs">© 2026 GadgetHubs. All rights reserved.</p>
+
+          <div className="flex flex-col justify-between gap-4 pt-7 text-xs text-white/35 sm:flex-row">
+            <p>© 2026 GadgetHub. All rights reserved.</p>
+            <p>Made for the modern tech enthusiast.</p>
           </div>
         </div>
-      </footer>
-    </div>
+      </footer> */}
+    
+    </main>
+    
   );
 }

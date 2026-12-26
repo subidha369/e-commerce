@@ -3,7 +3,7 @@ import { User } from "../models/user.model.js";
 import generateToken from "../utils/generateToken.js";
 import { OTP } from "../models/otp.model.js";
 import { sendOTPEmail } from "../utils/sendEmail.js";
-
+import { Order } from "../models/order.model.js";
 // Generate random 4-digit OTP
 const generateOTP = () => {
   return Math.floor(1000 + Math.random() * 9000).toString();
@@ -215,15 +215,66 @@ export const getMe = async (req, res) => {
 };
 
 // ✅ GET ALL USERS
+// GET ALL CUSTOMERS (ADMIN)
 export const getAllUsers = async (req, res) => {
   try {
-    const users = await User.find({}).select("-password");
+    const users = await User.find({ role: "user" })
+      .select("-password")
+      .sort({ createdAt: -1 });
+
     res.status(200).json(users);
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
 };
+// GET CUSTOMER DETAILS AND PURCHASE HISTORY (ADMIN)
+export const getUserDetails = async (req, res) => {
+  try {
+    const { userId } = req.params;
 
+    const user = await User.findOne({
+      _id: userId,
+      role: "user",
+    }).select("-password");
+
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: "Customer not found.",
+      });
+    }
+
+    const orders = await Order.find({ userId: user._id })
+      .sort({ createdAt: -1 });
+
+    const paidOrders = orders.filter(
+      (order) => order.status === "completed"
+    );
+
+    const totalSpent = paidOrders.reduce(
+      (total, order) => total + (order.totalAmount || 0),
+      0
+    );
+
+    return res.status(200).json({
+      success: true,
+      user,
+      summary: {
+        totalOrders: orders.length,
+        paidOrders: paidOrders.length,
+        totalSpent,
+      },
+      orders,
+    });
+  } catch (error) {
+    console.error("Get customer details error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch customer details.",
+    });
+  }
+};
 // ✅ UPDATE PROFILE
 export const updateProfile = async (req, res) => {
   try {

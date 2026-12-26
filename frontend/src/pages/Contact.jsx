@@ -12,7 +12,6 @@ function ContactPage() {
 
   const [errors, setErrors] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [focusedField, setFocusedField] = useState(null);
 
   const validateForm = () => {
     const newErrors = {};
@@ -97,18 +96,15 @@ function ContactPage() {
     }
   };
 
-  const inputClasses =
-    "w-full px-4 py-3.5 rounded-lg text-sm border border-gray-200 bg-white text-gray-900 placeholder-gray-400 outline-none transition-all duration-200 focus:border-[#BE1E2D] focus:ring-4 focus:ring-[#BE1E2D]/10";
-
-  const errorInputClasses =
-    "w-full px-4 py-3.5 rounded-lg text-sm border border-red-400 bg-red-50 text-gray-900 placeholder-gray-400 outline-none focus:ring-4 focus:ring-red-100";
+  const inputClass =
+    "w-full px-4 py-3.5 rounded-lg text-sm border border-gray-200 bg-white text-gray-900 placeholder-gray-400 outline-none transition-all duration-200 focus:border-gray-900 focus:ring-4 focus:ring-gray-100";
 
   const fieldClass = (name) =>
-    errors[name]
-      ? errorInputClasses
-      : `${inputClasses} ${
-          focusedField === name ? "border-[#BE1E2D] ring-4 ring-[#BE1E2D]/10" : ""
-        }`;
+    `${inputClass} ${
+      errors[name]
+        ? "border-red-400 bg-red-50 focus:border-red-500 focus:ring-red-100"
+        : ""
+    }`;
 
   const ErrorMessage = ({ message }) =>
     message ? (
@@ -121,7 +117,7 @@ function ContactPage() {
 
         {/* Page Header */}
         <div className="text-center mb-10">
-          <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-[#BE1E2D]/10 text-[#BE1E2D] mb-4">
+          <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-gray-200 text-gray-900 mb-4">
             <svg
               className="w-7 h-7"
               fill="none"
@@ -170,7 +166,7 @@ function ContactPage() {
 
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Full Name <span className="text-[#BE1E2D]">*</span>
+                      Full Name <span className="text-gray-900">*</span>
                     </label>
 
                     <input
@@ -178,8 +174,6 @@ function ContactPage() {
                       name="name"
                       value={formData.name}
                       onChange={handleChange}
-                      onFocus={() => setFocusedField("name")}
-                      onBlur={() => setFocusedField(null)}
                       placeholder="Enter your full name"
                       maxLength={50}
                       className={fieldClass("name")}
@@ -190,7 +184,7 @@ function ContactPage() {
 
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Email Address <span className="text-[#BE1E2D]">*</span>
+                      Email Address <span className="text-gray-900">*</span>
                     </label>
 
                     <input
@@ -198,8 +192,6 @@ function ContactPage() {
                       name="email"
                       value={formData.email}
                       onChange={handleChange}
-                      onFocus={() => setFocusedField("email")}
-                      onBlur={() => setFocusedField(null)}
                       placeholder="you@example.com"
                       className={fieldClass("email")}
                     />
@@ -212,15 +204,13 @@ function ContactPage() {
                 {/* Message */}
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Your Message <span className="text-[#BE1E2D]">*</span>
+                    Your Message <span className="text-gray-900">*</span>
                   </label>
 
                   <textarea
                     name="message"
                     value={formData.message}
                     onChange={handleChange}
-                    onFocus={() => setFocusedField("message")}
-                    onBlur={() => setFocusedField(null)}
                     placeholder="Tell us how we can help you..."
                     rows={6}
                     maxLength={1000}
@@ -229,6 +219,7 @@ function ContactPage() {
 
                   <div className="flex justify-between items-center mt-2">
                     <ErrorMessage message={errors.message} />
+
                     <span className="text-xs text-gray-400 ml-auto">
                       {formData.message.length}/1000
                     </span>
@@ -239,7 +230,7 @@ function ContactPage() {
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="w-full bg-[#BE1E2D] hover:bg-[#a71927] active:bg-[#921522] disabled:bg-gray-400 disabled:cursor-not-allowed text-white font-semibold py-3.5 px-6 rounded-lg transition-all duration-200 flex items-center justify-center gap-2 text-sm shadow-sm"
+                  className="w-full bg-black hover:bg-gray-800 active:bg-gray-700 disabled:bg-gray-400 disabled:cursor-not-allowed text-white font-semibold py-3.5 px-6 rounded-lg transition-all duration-200 flex items-center justify-center gap-2 text-sm shadow-sm"
                 >
                   {isSubmitting ? (
                     <>
@@ -287,6 +278,7 @@ function ContactPage() {
                 <p className="text-xs text-gray-400 text-center">
                   Your information will only be used to respond to your inquiry.
                 </p>
+
               </form>
             </div>
           </div>
@@ -294,6 +286,7 @@ function ContactPage() {
           {/* Contact Information */}
           <div className="lg:col-span-2 space-y-6">
 
+            {/* Contact Details */}
             <div className="bg-white rounded-2xl p-6 border border-gray-200 shadow-sm">
               <h2 className="text-lg font-semibold text-gray-900 mb-5">
                 Contact Information
@@ -303,7 +296,7 @@ function ContactPage() {
 
                 {/* Email */}
                 <div className="flex items-start gap-4">
-                  <div className="w-11 h-11 rounded-xl bg-[#BE1E2D]/10 text-[#BE1E2D] flex items-center justify-center shrink-0">
+                  <div className="w-11 h-11 rounded-xl bg-gray-100 text-gray-900 flex items-center justify-center shrink-0">
                     <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
                     </svg>
@@ -313,7 +306,7 @@ function ContactPage() {
                     <p className="text-xs text-gray-400 mb-1">Email Us</p>
                     <a
                       href="mailto:gagethub@gmail.com"
-                      className="text-sm font-medium text-gray-800 hover:text-[#BE1E2D] transition-colors"
+                      className="text-sm font-medium text-gray-800 hover:text-black hover:underline transition-colors"
                     >
                       gagethub@gmail.com
                     </a>
@@ -322,9 +315,9 @@ function ContactPage() {
 
                 {/* Phone */}
                 <div className="flex items-start gap-4">
-                  <div className="w-11 h-11 rounded-xl bg-[#BE1E2D]/10 text-[#BE1E2D] flex items-center justify-center shrink-0">
+                  <div className="w-11 h-11 rounded-xl bg-gray-100 text-gray-900 flex items-center justify-center shrink-0">
                     <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 19 3 14.284 3 6V5z" />
                     </svg>
                   </div>
 
@@ -332,7 +325,7 @@ function ContactPage() {
                     <p className="text-xs text-gray-400 mb-1">Call Us</p>
                     <a
                       href="tel:+9779800000000"
-                      className="text-sm font-medium text-gray-800 hover:text-[#BE1E2D] transition-colors"
+                      className="text-sm font-medium text-gray-800 hover:text-black hover:underline transition-colors"
                     >
                       +977 9800000000
                     </a>
@@ -341,7 +334,7 @@ function ContactPage() {
 
                 {/* Address */}
                 <div className="flex items-start gap-4">
-                  <div className="w-11 h-11 rounded-xl bg-[#BE1E2D]/10 text-[#BE1E2D] flex items-center justify-center shrink-0">
+                  <div className="w-11 h-11 rounded-xl bg-gray-100 text-gray-900 flex items-center justify-center shrink-0">
                     <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
@@ -362,10 +355,11 @@ function ContactPage() {
             {/* Map */}
             <div className="bg-white rounded-2xl p-4 border border-gray-200 shadow-sm overflow-hidden">
               <div className="flex items-center gap-2 mb-4">
-                <svg className="w-5 h-5 text-[#BE1E2D]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg className="w-5 h-5 text-gray-900" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
                 </svg>
+
                 <h3 className="font-semibold text-gray-900">
                   Our Location
                 </h3>
@@ -392,9 +386,10 @@ function ContactPage() {
             {/* Business Hours */}
             <div className="bg-white rounded-2xl p-6 border border-gray-200 shadow-sm">
               <div className="flex items-center gap-2 mb-4">
-                <svg className="w-5 h-5 text-[#BE1E2D]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg className="w-5 h-5 text-gray-900" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
+
                 <h3 className="font-semibold text-gray-900">
                   Business Hours
                 </h3>
@@ -403,17 +398,23 @@ function ContactPage() {
               <div className="space-y-3 text-sm">
                 <div className="flex justify-between gap-3 py-2 border-b border-gray-100">
                   <span className="text-gray-500">Monday - Friday</span>
-                  <span className="text-gray-800 font-medium">10:00 AM - 7:00 PM</span>
+                  <span className="text-gray-800 font-medium">
+                    10:00 AM - 7:00 PM
+                  </span>
                 </div>
 
                 <div className="flex justify-between gap-3 py-2 border-b border-gray-100">
                   <span className="text-gray-500">Saturday</span>
-                  <span className="text-gray-800 font-medium">11:00 AM - 5:00 PM</span>
+                  <span className="text-gray-800 font-medium">
+                    11:00 AM - 5:00 PM
+                  </span>
                 </div>
 
                 <div className="flex justify-between gap-3 py-2">
                   <span className="text-gray-500">Sunday</span>
-                  <span className="text-[#BE1E2D] font-medium">Closed</span>
+                  <span className="text-gray-800 font-medium">
+                    Closed
+                  </span>
                 </div>
               </div>
             </div>

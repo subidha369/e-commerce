@@ -1,5 +1,6 @@
 
 import Contact from "../models/Contact.js";
+import { sendContactReplyEmail } from "../utils/sendEmail.js";
 
 // @desc Submit a contact form (public)
 // @route POST /api/contact
@@ -68,6 +69,7 @@ export const submitContact = async (req, res) => {
 export const getContacts = async (req, res) => {
   try {
     const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+
     const limit = Math.min(
       50,
       Math.max(1, parseInt(req.query.limit, 10) || 20)
@@ -102,19 +104,18 @@ export const getContacts = async (req, res) => {
       ];
     }
 
-    const [contacts, totalContacts, unreadCount] =
-      await Promise.all([
-        Contact.find(filter)
-          .select("-__v -message")
-          .sort({ createdAt: -1 })
-          .skip(skip)
-          .limit(limit)
-          .lean(),
+    const [contacts, totalContacts, unreadCount] = await Promise.all([
+      Contact.find(filter)
+        .select("-__v -message")
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit)
+        .lean(),
 
-        Contact.countDocuments(filter),
+      Contact.countDocuments(filter),
 
-        Contact.countDocuments({ status: "unread" }),
-      ]);
+      Contact.countDocuments({ status: "unread" }),
+    ]);
 
     const totalPages = Math.ceil(totalContacts / limit);
 
@@ -143,22 +144,25 @@ export const getContacts = async (req, res) => {
   }
 };
 
-
 // @desc Get one contact and mark it as read (admin only)
 // @route GET /api/admin/contacts/:id
+
 export const getContactById = async (req, res) => {
   try {
-    const contact = await Contact.findByIdAndUpdate(
-      req.params.id,
-      { $set: { status: "read" } },
-      { new: true, runValidators: true }
-    ).select("-__v");
+    const contact = await Contact.findById(req.params.id);
 
     if (!contact) {
       return res.status(404).json({
         success: false,
         message: "Contact not found.",
       });
+    }
+
+    // Only change unread messages to read.
+    // Preserve replied and archived statuses.
+    if (contact.status === "unread") {
+      contact.status = "read";
+      await contact.save();
     }
 
     return res.status(200).json({
@@ -183,18 +187,87 @@ export const getContactById = async (req, res) => {
 };
 
 
+// @desc Send a reply to a customer
+// @route POST /api/admin/contacts/:id/reply
+export const sendContactReply = async (req, res) => {
+  try {
+    const { reply } = req.body;
+
+    if (typeof reply !== "string" || !reply.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: "Please write a reply before sending.",
+      });
+    }
+
+    const cleanReply = reply.trim();
+
+    if (cleanReply.length > 5000) {
+      return res.status(400).json({
+        success: false,
+        message: "Reply cannot exceed 5000 characters.",
+      });
+    }
+
+    const contact = await Contact.findById(req.params.id);
+
+    if (!contact) {
+      return res.status(404).json({
+        success: false,
+        message: "Contact not found.",
+      });
+    }
+
+    // Send email first. Do not mark as replied if sending fails.
+    await sendContactReplyEmail(
+      contact.email,
+      contact.name,
+      contact.subject,
+      cleanReply
+    );
+
+    // Save the reply after successful email sending.
+    contact.replyHistory.push({
+      message: cleanReply,
+      sentAt: new Date(),
+    });
+
+    contact.status = "replied";
+
+    await contact.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "Reply sent successfully.",
+      contact,
+    });
+  } catch (error) {
+    console.error("Send contact reply error:", error);
+
+    if (error.name === "CastError") {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid contact ID.",
+      });
+    }
+
+    return res.status(500).json({
+      success: false,
+      message:
+        error.message === "Failed to send reply email."
+          ? "Email could not be sent. Please check your email configuration and try again."
+          : "Failed to send reply. The email may have been sent, so check your inbox and reply history before retrying.",
+    });
+  }
+};
+
 // @desc Update contact status (admin only)
 // @route PATCH /api/admin/contacts/:id
 export const updateContactStatus = async (req, res) => {
   try {
     const { status } = req.body;
 
-    const validStatuses = [
-      "unread",
-      "read",
-      "replied",
-      "archived",
-    ];
+    const validStatuses = ["unread", "read", "replied", "archived"];
 
     if (!validStatuses.includes(status)) {
       return res.status(400).json({
@@ -238,7 +311,6 @@ export const updateContactStatus = async (req, res) => {
   }
 };
 
-
 // @desc Delete one contact (admin only)
 // @route DELETE /api/admin/contacts/:id
 export const deleteContact = async (req, res) => {
@@ -273,7 +345,6 @@ export const deleteContact = async (req, res) => {
   }
 };
 
-
 // @desc Delete multiple contacts (admin only)
 // @route DELETE /api/admin/contacts/bulk
 export const deleteMultipleContacts = async (req, res) => {
@@ -283,9 +354,7 @@ export const deleteMultipleContacts = async (req, res) => {
     if (
       !Array.isArray(ids) ||
       ids.length === 0 ||
-      !ids.every((id) =>
-        /^[a-f\d]{24}$/i.test(id)
-      )
+      !ids.every((id) => /^[a-f\d]{24}$/i.test(id))
     ) {
       return res.status(400).json({
         success: false,

@@ -1,3 +1,4 @@
+
 import { Routes, Route } from "react-router-dom";
 import ProtectedRoute from "./ProtectedRoute";
 import AdminRoute from "./AdminRoute";
@@ -6,7 +7,7 @@ import AdminRoute from "./AdminRoute";
 import Home from "../pages/Home";
 import Login from "../pages/Login";
 import Register from "../pages/Register";
-import Cart from "../pages/Cart"; // ✅ Only ONE import
+import Cart from "../pages/Cart";
 import NotFound from "../pages/NotFound";
 import Products from "../pages/Products.jsx";
 import ProductDetail from "../pages/ProductDetail";
@@ -18,8 +19,6 @@ import Checkout from "../pages/Checkout";
 import PaymentSuccess from "../pages/PaymentSuccess";
 import Order from "../pages/Order";
 
-
-
 // Admin Layout and Pages
 import AdminLayout from "../layouts/AdminLayout.jsx";
 import Dashboard from "../pages/admin/Dashboard";
@@ -28,13 +27,12 @@ import AddProduct from "../pages/admin/AddProduct";
 import EditProduct from "../pages/admin/EditProduct.jsx";
 import Orders from "../pages/admin/Orders";
 import Users from "../pages/admin/Users";
+import UserDetails from "../pages/admin/UserDetails.jsx";
 import Analytics from "../pages/admin/Analytics";
 import Settings from "../pages/admin/Settings";
 import Profile from "../pages/admin/Profile";
 import AdminCategories from "../pages/admin/Categories";
 import AdminContacts from "../pages/admin/AdminContacts";
-
-import AdminOrders from "../pages/admin/Orders"; // ✅ Only ONE import
 
 function AppRoutes() {
   return (
@@ -50,39 +48,52 @@ function AppRoutes() {
       <Route path="/new-arrivals" element={<NewArrivals />} />
       <Route path="/forgot-password" element={<ForgotPassword />} />
 
-      {/* Protected Routes - Cart */}
-      <Route path="/cart" element={
-        <ProtectedRoute>
-          <Cart />
-        </ProtectedRoute>
-      } />
+      {/* Protected Routes */}
+      <Route
+        path="/cart"
+        element={
+          <ProtectedRoute>
+            <Cart />
+          </ProtectedRoute>
+        }
+      />
 
+      <Route
+        path="/checkout"
+        element={
+          <ProtectedRoute>
+            <Checkout />
+          </ProtectedRoute>
+        }
+      />
 
-      <Route path="/checkout" element={
-        <ProtectedRoute>
-          <Checkout />
-        </ProtectedRoute>
-      } />
+      <Route
+        path="/paymentsuccess"
+        element={
+          <ProtectedRoute>
+            <PaymentSuccess />
+          </ProtectedRoute>
+        }
+      />
 
-
-      <Route path="/paymentsuccess" element={
-        <ProtectedRoute>
-          <PaymentSuccess />
-        </ProtectedRoute>
-      } />
-
-      <Route path="/orders" element={
-        <ProtectedRoute>
-          <Order />
-        </ProtectedRoute>
-      } />
+      <Route
+        path="/orders"
+        element={
+          <ProtectedRoute>
+            <Order />
+          </ProtectedRoute>
+        }
+      />
 
       {/* Admin Routes */}
-      <Route path="/admin" element={
-        <AdminRoute>
-          <AdminLayout />
-        </AdminRoute>
-      }>
+      <Route
+        path="/admin"
+        element={
+          <AdminRoute>
+            <AdminLayout />
+          </AdminRoute>
+        }
+      >
         <Route index element={<Dashboard />} />
         <Route path="dashboard" element={<Dashboard />} />
         <Route path="products" element={<AdminProducts />} />
@@ -90,7 +101,11 @@ function AppRoutes() {
         <Route path="edit-product/:id" element={<EditProduct />} />
         <Route path="categories" element={<AdminCategories />} />
         <Route path="orders" element={<Orders />} />
+
+        {/* Customers */}
         <Route path="users" element={<Users />} />
+        <Route path="users/:id" element={<UserDetails />} />
+
         <Route path="analytics" element={<Analytics />} />
         <Route path="settings" element={<Settings />} />
         <Route path="profile" element={<Profile />} />

@@ -12,7 +12,7 @@ import {
     forgotPassword,
     verifyResetOTP,
     resetPassword,
-    updateUserRole
+    updateUserRole,getUserDetails,
 } from '../controllers/auth.controller.js';
 import { protect, verifyAdmin } from '../middleware/auth.middleware.js';
 
@@ -40,6 +40,11 @@ router.put('/change-password', protect, changePassword);
 
 // ===== ADMIN ROUTES (Require Admin Role) =====
 router.get('/users', protect, verifyAdmin, getAllUsers);
+router.get(
+  "/users/:userId/details",
+  protect,
+  verifyAdmin,
+  getUserDetails
+);
 router.put('/users/:userId/role', protect, verifyAdmin, updateUserRole);
-
 export default router;

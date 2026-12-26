@@ -1,3 +1,4 @@
+
 import express from "express";
 
 import {
@@ -7,6 +8,7 @@ import {
   updateContactStatus,
   deleteContact,
   deleteMultipleContacts,
+  sendContactReply,
 } from "../controllers/contactController.js";
 
 import {
@@ -28,6 +30,14 @@ router.delete(
   protect,
   verifyAdmin,
   deleteMultipleContacts
+);
+
+// Send email reply to a contact
+router.post(
+  "/admin/contacts/:id/reply",
+  protect,
+  verifyAdmin,
+  sendContactReply
 );
 
 // Open one message (automatically marks it as read)
