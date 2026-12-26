@@ -1,96 +1,192 @@
-import { useState, useEffect } from "react";
+
+import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import axios from "axios";
 import ProductCard from "../components/ProductCard.jsx";
 
+const PRODUCTS_PER_PAGE = 8;
+
 export default function PublicCategories() {
   const [categories, setCategories] = useState([]);
   const [products, setProducts] = useState([]);
-  const [allProducts, setAllProducts] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [searchParams, setSearchParams] = useSearchParams();
-  const selectedCategory = searchParams.get("category") || "";
+  const [pagination, setPagination] = useState({
+    currentPage: 1,
+    totalPages: 1,
+    totalProducts: 0,
+    hasNextPage: false,
+    hasPrevPage: false,
+  });
 
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  const selectedCategory = searchParams.get("category") || "";
+  const currentPage = Math.max(
+    1,
+    Number(searchParams.get("page")) || 1
+  );
+
+  // Fetch categories once
   useEffect(() => {
-    fetchData();
+    const fetchCategories = async () => {
+      try {
+        const response = await axios.get("/products/categories");
+
+        const categoryData = Array.isArray(response.data)
+          ? response.data
+          : response.data?.categories || [];
+
+        setCategories(categoryData);
+      } catch (err) {
+        console.error("Failed to load categories:", err);
+        setError("Unable to load categories.");
+      }
+    };
+
+    fetchCategories();
   }, []);
 
+  // Fetch products whenever category or page changes
   useEffect(() => {
-    if (selectedCategory && allProducts.length > 0) {
-      const filtered = allProducts.filter(
-        (p) => p.category?.toLowerCase() === selectedCategory.toLowerCase()
-      );
-      setProducts(filtered);
-    } else {
-      setProducts([]);
-    }
-  }, [selectedCategory, allProducts]);
+    const fetchProducts = async () => {
+      try {
+        setLoading(true);
+        setError("");
 
-  const fetchData = async () => {
-    try {
-      setLoading(true);
-      
-      // Fetch categories
-      const catRes = await axios.get("/products/categories");
-      setCategories(catRes.data || []);
-      
-      // For categories page, we need all products to filter by category
-      // You can increase limit to a large number or implement better approach
-      const prodRes = await axios.get("/products?page=1&limit=4");
-      
-      if (prodRes.data.success) {
-        setAllProducts(prodRes.data.products || []);
-      } else if (Array.isArray(prodRes.data)) {
-        setAllProducts(prodRes.data);
-      } else {
-        setAllProducts([]);
+        const params = {
+          page: currentPage,
+          limit: PRODUCTS_PER_PAGE,
+        };
+
+        if (selectedCategory) {
+          params.category = selectedCategory;
+        }
+
+        const response = await axios.get("/products", { params });
+
+        if (!response.data.success) {
+          throw new Error(
+            response.data.message || "Failed to load products"
+          );
+        }
+
+        setProducts(response.data.products || []);
+
+        setPagination({
+          currentPage:
+            response.data.pagination?.currentPage || currentPage,
+          totalPages: response.data.pagination?.totalPages || 1,
+          totalProducts: response.data.pagination?.totalProducts || 0,
+          hasNextPage:
+            response.data.pagination?.hasNextPage || false,
+          hasPrevPage:
+            response.data.pagination?.hasPrevPage || false,
+        });
+      } catch (err) {
+        console.error("Failed to load products:", err);
+        setProducts([]);
+        setPagination({
+          currentPage: 1,
+          totalPages: 1,
+          totalProducts: 0,
+          hasNextPage: false,
+          hasPrevPage: false,
+        });
+        setError("Unable to load products. Please try again.");
+      } finally {
+        setLoading(false);
       }
-    } catch (err) {
-      console.error("Failed to load data:", err);
-      setCategories([]);
-      setAllProducts([]);
-    } finally {
-      setLoading(false);
-    }
-  };
+    };
 
+    fetchProducts();
+  }, [selectedCategory, currentPage]);
+
+  // Select category and reset pagination
   const handleCategoryClick = (categoryName) => {
-    setSearchParams({ category: categoryName });
+    setSearchParams({
+      category: categoryName,
+      page: "1",
+    });
   };
 
-  const getCategoryGradient = (name) => {
-    const gradients = [
-      "from-gray-700 to-gray-900",
-      "from-slate-700 to-slate-900",
-      "from-zinc-700 to-zinc-900",
-      "from-stone-700 to-stone-900",
-      "from-neutral-700 to-neutral-900",
-    ];
-    const index = (name || "a").charCodeAt(0) % gradients.length;
-    return gradients[index];
+  // Show all products and reset pagination
+  const showAllProducts = () => {
+    setSearchParams({});
+  };
+
+  // Change page while keeping selected category
+  const handlePageChange = (page) => {
+    if (page < 1 || page > pagination.totalPages) return;
+
+    const params = {};
+
+    if (selectedCategory) {
+      params.category = selectedCategory;
+    }
+
+    params.page = String(page);
+
+    setSearchParams(params);
+
+    window.scrollTo({
+      top: 0,
+      behavior: "smooth",
+    });
   };
 
   const getCategoryEmoji = (name) => {
     const emojiMap = {
-      smartphones: "📱", phones: "📱", mobile: "📱", "iphone": "📱", "android": "📱",
-      laptops: "💻", computers: "🖥️", pc: "🖥️", "macbook": "💻",
-      audio: "🎧", headphones: "🎧", earphones: "🎧", speakers: "🔊",
-      wearables: "⌚", watches: "⌚", smartwatch: "⌚",
-      smarthome: "🏠", home: "🏠",
-      gaming: "🎮", games: "🎮",
-      cameras: "📷", camera: "📷", photography: "📸",
-      accessories: "🔌", charger: "🔌", cables: "🔌",
+      smartphones: "📱",
+      phones: "📱",
+      mobile: "📱",
+      iphone: "📱",
+      android: "📱",
+      laptops: "💻",
+      computers: "🖥️",
+      pc: "🖥️",
+      macbook: "💻",
+      audio: "🎧",
+      headphones: "🎧",
+      earphones: "🎧",
+      speakers: "🔊",
+      wearables: "⌚",
+      watches: "⌚",
+      smartwatch: "⌚",
+      smarthome: "🏠",
+      home: "🏠",
+      gaming: "🎮",
+      games: "🎮",
+      cameras: "📷",
+      camera: "📷",
+      photography: "📸",
+      accessories: "🔌",
+      charger: "🔌",
+      cables: "🔌",
     };
-    const lower = name?.toLowerCase();
-    return emojiMap[lower] || "📦";
+
+    return emojiMap[name?.trim().toLowerCase()] || "📦";
   };
 
-  if (loading) {
+  const startProduct =
+    pagination.totalProducts === 0
+      ? 0
+      : (pagination.currentPage - 1) * PRODUCTS_PER_PAGE + 1;
+
+  const endProduct = Math.min(
+    pagination.currentPage * PRODUCTS_PER_PAGE,
+    pagination.totalProducts
+  );
+
+  if (loading && categories.length === 0) {
     return (
-      <div className="flex justify-center items-center min-h-screen bg-gray-50">
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-14 w-14 border-4 border-gray-200 border-t-primary-600 mx-auto mb-4"></div>
-          <p className="text-gray-500 font-medium">Loading categories...</p>
+          <div className="w-12 h-12 border-4 border-gray-200 border-t-red-700 rounded-full animate-spin mx-auto mb-4" />
+          <p className="text-gray-500 font-medium">
+            Loading categories...
+          </p>
         </div>
       </div>
     );
@@ -98,103 +194,255 @@ export default function PublicCategories() {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      {/* Header */}
-      <div className="bg-white border-b border-gray-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-          <h1 className="text-4xl lg:text-5xl font-black text-gray-900 mb-3 text-center">
-            {selectedCategory ? selectedCategory : "Shop by Category"}
-          </h1>
-          <p className="text-gray-500 text-lg text-center">
-            {selectedCategory 
-              ? `${products.length} products found in ${selectedCategory}` 
-              : `${categories.length} categories available`}
-          </p>
-        </div>
-      </div>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-        {/* Category Tabs */}
-        <div className="flex flex-wrap justify-center gap-3 mb-12">
-          <button
-            onClick={() => setSearchParams({})}
-            className={`px-6 py-3 rounded-full text-sm font-semibold transition-all ${
-              !selectedCategory
-                ? "bg-primary-600 text-white shadow-lg"
-                : "bg-white text-gray-600 hover:bg-gray-100 border border-gray-200"
-            }`}
-          >
-            All Categories
-          </button>
-          {categories.map((cat) => (
+      {/* Page Header */}
+      <section className="bg-white border-b border-gray-200">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+          <div className="text-center">
+            <p className="text-sm font-bold uppercase tracking-widest text-red-700 mb-3">
+              GadgetHub Collection
+            </p>
+
+            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-gray-900">
+              {selectedCategory || "Shop by Category"}
+            </h1>
+
+            <p className="mt-4 text-gray-500 max-w-2xl mx-auto">
+              Explore our collection of electronics, gadgets and
+              accessories. Find the right technology for your everyday needs.
+            </p>
+
+            <div className="mt-6 flex justify-center gap-8">
+              <div>
+                <p className="text-2xl font-bold text-gray-900">
+                  {categories.length}
+                </p>
+                <p className="text-xs text-gray-500">Categories</p>
+              </div>
+
+              <div className="w-px bg-gray-200" />
+
+              <div>
+                <p className="text-2xl font-bold text-gray-900">
+                  {pagination.totalProducts}
+                </p>
+                <p className="text-xs text-gray-500">
+                  {selectedCategory ? "Category Products" : "Total Products"}
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+
+        {/* Error Message */}
+        {error && (
+          <div className="mb-6 rounded-lg border border-red-200 bg-red-50 p-4 text-red-700">
+            {error}
             <button
-              key={cat.name}
-              onClick={() => handleCategoryClick(cat.name)}
-              className={`px-6 py-3 rounded-full text-sm font-semibold transition-all ${
-                selectedCategory === cat.name
-                  ? "bg-primary-600 text-white shadow-lg"
-                  : "bg-white text-gray-600 hover:bg-gray-100 border border-gray-200"
+              onClick={() => window.location.reload()}
+              className="ml-3 font-bold underline"
+            >
+              Try again
+            </button>
+          </div>
+        )}
+
+        {/* Category Navigation */}
+        <section className="mb-10">
+          <div className="mb-5">
+            <h2 className="text-xl font-bold text-gray-900">
+              Browse Categories
+            </h2>
+            <p className="text-sm text-gray-500 mt-1">
+              Choose a category to explore its products.
+            </p>
+          </div>
+
+          <div className="flex gap-3 overflow-x-auto pb-3">
+            <button
+              onClick={showAllProducts}
+              className={`shrink-0 px-5 py-3 rounded-lg text-sm font-semibold transition ${
+                !selectedCategory
+                  ? "bg-red-700 text-white"
+                  : "bg-white border border-gray-200 text-gray-700 hover:border-red-700"
               }`}
             >
-              {getCategoryEmoji(cat.name)} {cat.name}
+              All Products
             </button>
-          ))}
-        </div>
 
-        {/* Show Products if Category Selected */}
-        {selectedCategory ? (
-          products.length > 0 ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-              {products.map((p) => (
-                <ProductCard key={p._id} product={p} />
+            {categories.map((cat) => (
+              <button
+                key={cat._id || cat.name}
+                onClick={() => handleCategoryClick(cat.name)}
+                className={`shrink-0 px-5 py-3 rounded-lg text-sm font-semibold transition ${
+                  selectedCategory.toLowerCase() ===
+                  cat.name.toLowerCase()
+                    ? "bg-red-700 text-white"
+                    : "bg-white border border-gray-200 text-gray-700 hover:border-red-700"
+                }`}
+              >
+                {getCategoryEmoji(cat.name)} {cat.name}
+              </button>
+            ))}
+          </div>
+        </section>
+
+        {/* Category Cards */}
+        {!selectedCategory && categories.length > 0 && (
+          <section className="mb-12">
+            <h2 className="text-xl font-bold text-gray-900 mb-5">
+              Explore Our Categories
+            </h2>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+              {categories.map((cat) => (
+                <button
+                  key={cat._id || cat.name}
+                  onClick={() => handleCategoryClick(cat.name)}
+                  className="group bg-white border border-gray-200 rounded-xl p-5 text-left hover:border-red-300 hover:shadow-md transition"
+                >
+                  <div className="w-12 h-12 rounded-xl bg-gray-100 flex items-center justify-center text-2xl mb-4 group-hover:bg-red-50 transition">
+                    {getCategoryEmoji(cat.name)}
+                  </div>
+
+                  <h3 className="font-bold text-gray-900 group-hover:text-red-700 transition">
+                    {cat.name}
+                  </h3>
+
+                  <p className="text-sm text-gray-500 mt-1">
+                    {cat.productCount || 0} products
+                  </p>
+                </button>
               ))}
             </div>
-          ) : (
-            <div className="text-center py-20 bg-white rounded-2xl shadow-sm border border-gray-100">
-              <span className="text-7xl block mb-6">📦</span>
-              <h3 className="text-2xl font-bold text-gray-900 mb-3">No products found</h3>
-              <p className="text-gray-500 text-lg">No products in {selectedCategory} yet</p>
-              <button
-                onClick={() => setSearchParams({})}
-                className="mt-6 px-6 py-3 bg-primary-600 text-white rounded-full font-semibold hover:bg-primary-700 transition"
-              >
-                View All Categories
-              </button>
+          </section>
+        )}
+
+        {/* Products Section */}
+        <section>
+          <div className="flex flex-wrap items-end justify-between gap-3 mb-6 border-b border-gray-200 pb-4">
+            <div>
+              <h2 className="text-xl sm:text-2xl font-bold text-gray-900">
+                {selectedCategory
+                  ? `${selectedCategory} Products`
+                  : "All Products"}
+              </h2>
+
+              <p className="text-sm text-gray-500 mt-1">
+                {loading
+                  ? "Loading products..."
+                  : `Showing ${startProduct}–${endProduct} of ${pagination.totalProducts} products`}
+              </p>
             </div>
-          )
-        ) : (
-          /* Show Category Cards */
-          <>
-            {categories.length > 0 ? (
+
+            {selectedCategory && (
+              <button
+                onClick={showAllProducts}
+                className="text-sm font-semibold text-red-700 hover:text-red-800"
+              >
+                View all products →
+              </button>
+            )}
+          </div>
+
+          {loading ? (
+            <div className="py-16 text-center">
+              <div className="w-10 h-10 border-4 border-gray-200 border-t-red-700 rounded-full animate-spin mx-auto mb-3" />
+              <p className="text-gray-500">Loading products...</p>
+            </div>
+          ) : products.length > 0 ? (
+            <>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
-                {categories.map((cat) => (
-                  <div
-                    key={cat.name}
-                    onClick={() => handleCategoryClick(cat.name)}
-                    className="group bg-white rounded-2xl shadow-sm border border-gray-200 hover:shadow-xl hover:border-primary-200 transition-all duration-300 overflow-hidden hover:-translate-y-1 cursor-pointer"
-                  >
-                    <div className={`h-2 bg-gradient-to-r ${getCategoryGradient(cat.name)}`}></div>
-                    <div className="p-6 text-center">
-                      <span className="text-5xl block mb-4 group-hover:scale-110 transition-transform duration-300">
-                        {getCategoryEmoji(cat.name)}
-                      </span>
-                      <h3 className="font-bold text-gray-900 text-lg mb-2">{cat.name}</h3>
-                      <span className="text-sm text-gray-500 bg-gray-100 px-4 py-1 rounded-full">
-                        {cat.productCount || 0} products
-                      </span>
-                    </div>
-                  </div>
+                {products.map((product) => (
+                  <ProductCard
+                    key={product._id}
+                    product={product}
+                  />
                 ))}
               </div>
-            ) : (
-              <div className="text-center py-20 bg-white rounded-2xl shadow-sm border border-gray-100">
-                <span className="text-7xl block mb-6">📂</span>
-                <h3 className="text-2xl font-bold text-gray-900 mb-3">No categories yet</h3>
-                <p className="text-gray-500 text-lg">Check back later</p>
+
+              {/* Pagination */}
+              {pagination.totalPages > 1 && (
+                <div className="flex flex-wrap items-center justify-center gap-3 mt-12">
+
+                  <button
+                    onClick={() =>
+                      handlePageChange(pagination.currentPage - 1)
+                    }
+                    disabled={!pagination.hasPrevPage}
+                    className="px-5 py-2.5 rounded-lg border border-gray-300 bg-white text-gray-700 font-medium disabled:opacity-40 disabled:cursor-not-allowed hover:border-red-700 transition"
+                  >
+                    ← Previous
+                  </button>
+
+                  <div className="flex items-center gap-2">
+                    {Array.from(
+                      { length: pagination.totalPages },
+                      (_, index) => index + 1
+                    ).map((page) => (
+                      <button
+                        key={page}
+                        onClick={() => handlePageChange(page)}
+                        className={`w-10 h-10 rounded-lg font-semibold transition ${
+                          pagination.currentPage === page
+                            ? "bg-red-700 text-white"
+                            : "bg-white border border-gray-200 text-gray-700 hover:border-red-700"
+                        }`}
+                      >
+                        {page}
+                      </button>
+                    ))}
+                  </div>
+
+                  <button
+                    onClick={() =>
+                      handlePageChange(pagination.currentPage + 1)
+                    }
+                    disabled={!pagination.hasNextPage}
+                    className="px-5 py-2.5 rounded-lg border border-gray-300 bg-white text-gray-700 font-medium disabled:opacity-40 disabled:cursor-not-allowed hover:border-red-700 transition"
+                  >
+                    Next →
+                  </button>
+                </div>
+              )}
+
+              <p className="text-center text-sm text-gray-500 mt-4">
+                Page {pagination.currentPage} of {pagination.totalPages}
+              </p>
+            </>
+          ) : (
+            <div className="bg-white border border-gray-200 rounded-xl text-center py-16 px-4">
+              <div className="text-5xl mb-4">
+                {selectedCategory ? "📦" : "🛍️"}
               </div>
-            )}
-          </>
-        )}
-      </div>
+
+              <h3 className="text-xl font-bold text-gray-900">
+                {selectedCategory
+                  ? "No products found in this category"
+                  : "No products available"}
+              </h3>
+
+              <p className="text-gray-500 mt-2">
+                {selectedCategory
+                  ? `There are currently no products listed under ${selectedCategory}.`
+                  : "Please check back later for new products."}
+              </p>
+
+              {selectedCategory && (
+                <button
+                  onClick={showAllProducts}
+                  className="mt-6 px-6 py-3 rounded-lg bg-red-700 text-white font-semibold hover:bg-red-800 transition"
+                >
+                  Browse All Products
+                </button>
+              )}
+            </div>
+          )}
+        </section>
+      </main>
     </div>
   );
 }

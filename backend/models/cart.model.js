@@ -52,28 +52,23 @@ const cartSchema = new mongoose.Schema({
     }
 });
 
-// Update timestamps and calculate totals before saving
-cartSchema.pre('save', function(next) {
+cartSchema.pre('save', function() {
     this.updatedAt = Date.now();
-    
-    // Calculate total items and amount
+
     if (this.items && this.items.length > 0) {
         this.totalItems = this.items.reduce((sum, item) => sum + item.quantity, 0);
-        
-        // Calculate total price for each item
+
         this.items.forEach(item => {
             item.totalPrice = item.price * item.quantity;
         });
-        
+
         this.totalAmount = this.items.reduce((sum, item) => sum + (item.price * item.quantity), 0);
     } else {
         this.totalItems = 0;
         this.totalAmount = 0;
     }
-    
-    next();
+    // no next() needed — since this is synchronous, just let it return
 });
-
 // Method to add item to cart
 cartSchema.methods.addItem = async function(productId, quantity, price, name, image) {
     // Check if product already exists in cart

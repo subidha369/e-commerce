@@ -1,14 +1,32 @@
-import dotenv from "dotenv";
-import { app } from "./app.js";
-import { connect } from "mongoose";
+
+import "dotenv/config"; // Load .env before importing app/controllers
+
+import app from "./app.js";
 import { connectDB } from "./config/db.js";
-import paymentRoutes from "./routes/payment.routes.js";
 
-dotenv.config();
-connectDB();
-
-app.listen(process.env.PORT, () => {
-  console.log(`Server running on http://localhost:${process.env.PORT}`);
+console.log("Environment check:", {
+  khalti: Boolean(process.env.KHALTI_SECRET_KEY),
+  esewaProduct: Boolean(process.env.ESEWA_PRODUCT_CODE),
+  esewaSecret: Boolean(process.env.ESEWA_SECRET_KEY),
+  esewaForm: Boolean(process.env.ESEWA_FORM_URL),
+  esewaStatus: Boolean(process.env.ESEWA_STATUS_URL)
 });
 
-app.use('/api/payment', paymentRoutes);
+const PORT = process.env.PORT || 8000;
+
+const startServer = async () => {
+  try {
+    await connectDB();
+    console.log("✅ Database connected successfully");
+
+    app.listen(PORT, () => {
+      console.log(`🚀 Server running on http://localhost:${PORT}`);
+      console.log(`Environment: ${process.env.NODE_ENV || "development"}`);
+    });
+  } catch (error) {
+    console.error("❌ Failed to start server:", error);
+    process.exit(1);
+  }
+};
+
+startServer();

@@ -16,11 +16,10 @@ const contactSchema = new mongoose.Schema({
     match: [/^[^\s@]+@[^\s@]+\.[^\s@]+$/, 'Please provide a valid email address']
   },
   subject: {
-    type: String,
-    required: [true, 'Subject is required'],
-    trim: true,
-    minlength: [3, 'Subject must be at least 3 characters'],
-    maxlength: [200, 'Subject cannot exceed 200 characters']
+     type: String,
+  trim: true,
+  default: "General inquiry",
+  maxlength: 200,
   },
   message: {
     type: String,

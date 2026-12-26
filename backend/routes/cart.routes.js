@@ -1,27 +1,24 @@
+
 import express from 'express';
 import { protect } from '../middleware/auth.middleware.js';
-import { addToCart, getCart, removeFromCart, clearCart } from '../controllers/cart.controller.js';
+import {
+    addToCart,
+    getCart,
+    removeFromCart,
+    clearCart,
+    updateCart
+} from '../controllers/cart.controller.js';
 
 const router = express.Router();
 
-// Apply protect middleware to all routes
+// Apply authentication to all routes
 router.use(protect);
 
-// Routes
+// Cart routes
 router.post('/add', addToCart);
 router.get('/', getCart);
+router.put('/update', updateCart);
 router.delete('/remove/:productId', removeFromCart);
 router.delete('/clear', clearCart);
-
-// Add a test route
-router.post('/test', (req, res) => {
-    console.log('Test route body:', req.body);
-    res.json({
-        success: true,
-        message: 'Test route working',
-        receivedBody: req.body,
-        user: req.user
-    });
-});
 
 export default router;

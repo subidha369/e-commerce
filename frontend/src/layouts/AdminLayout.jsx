@@ -201,13 +201,7 @@ export default function AdminLayout() {
 
           {/* Bottom Actions */}
           <div className="p-3 border-t border-red-700/50 space-y-1">
-            <Link
-              to="/"
-              className="flex items-center space-x-3 px-4 py-3 rounded-xl text-red-100 hover:bg-white/10 hover:text-white transition"
-            >
-              <span>🏪</span>
-              <span className="text-sm">View Store</span>
-            </Link>
+            
             <button
               onClick={handleLogout}
               className="w-full flex items-center space-x-3 px-4 py-3 rounded-xl text-red-200 hover:bg-red-600/20 hover:text-white transition"

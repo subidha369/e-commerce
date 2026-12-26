@@ -130,7 +130,6 @@ export const register = async (req, res) => {
   }
 };
 
-// ✅ LOGIN - UPDATED
 export const login = async (req, res) => {
   try {
     const { email, password } = req.body;
@@ -152,23 +151,22 @@ export const login = async (req, res) => {
 
     const token = generateToken(user._id);
 
-    // ✅ UPDATED COOKIE SETTINGS
+    // ✅ FIXED COOKIE SETTINGS
     res.cookie("token", token, {
       httpOnly: true,
-      secure: false, // Set to true in production with HTTPS
-      sameSite: "lax", // ✅ Changed from 'strict' to 'lax'
+      secure: false, // ✅ Keep false for development
+      sameSite: "lax", // ✅ 'lax' allows cross-site requests
       maxAge: 7 * 24 * 60 * 60 * 1000,
-      path: '/', // ✅ Added path
+      path: '/',
+      domain: 'localhost' // ✅ Added domain explicitly
     });
 
     console.log('✅ Login successful for:', user.email);
     console.log('✅ Token set in cookie');
-    console.log("✅ Token sent in response:", token);
 
     res.status(200).json({
       message: "Login successful",
-       token: token,  // 👈 ADD THIS LINE
-
+      token: token,
       user: {
         id: user._id,
         name: user.name,
@@ -181,7 +179,6 @@ export const login = async (req, res) => {
     res.status(500).json({ message: error.message });
   }
 };
-
 // ✅ LOGOUT - UPDATED
 export const logout = async (req, res) => {
   try {

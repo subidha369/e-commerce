@@ -135,7 +135,7 @@ export default function Navbar() {
                 className="relative text-gray-700 hover:text-primary-600 font-medium transition text-sm uppercase tracking-wide after:absolute after:bottom-0 after:left-0 after:h-0.5 after:w-0 hover:after:w-full after:bg-primary-600 after:transition-all flex items-center gap-1"
               >
                 Categories
-                <span className="text-xs">▼</span>
+               
               </Link>
 
               {/* Dropdown Menu */}

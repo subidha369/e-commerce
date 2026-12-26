@@ -3,6 +3,15 @@ import { useNavigate, useLocation, Link } from "react-router-dom";
 import axios from "axios";
 import toast from "react-hot-toast";
 
+// ✅ Create axios instance with default config
+const api = axios.create({
+  baseURL: '/api',
+  withCredentials: true,
+  headers: {
+    'Content-Type': 'application/json'
+  }
+});
+
 export default function Login() {
   const [form, setForm] = useState({ email: "", password: "" });
   const [loading, setLoading] = useState(false);
@@ -16,50 +25,42 @@ export default function Login() {
     setLoading(true);
 
     try {
-      // Direct API call to login endpoint
-      const res = await axios.post(
-        "/auth/login",
-        {
-          email: form.email,
-          password: form.password
-        },
-        {
-          withCredentials: true, // Important for cookies
-          headers: {
-            "Content-Type": "application/json"
-          }
-        }
-      );
+      // ✅ Send login request
+      const res = await api.post("/auth/login", {
+        email: form.email,
+        password: form.password
+      });
 
-      
-      
-      // Optional: Fetch cart if needed (cart will be associated with user via cookies)
-      if (res.status === 200) {
-        try {
-          await axios.get("/cart", {
-            withCredentials: true
-          });
-          // Cart data can be stored in React state/context if needed
-        } catch (cartErr) {
-          console.log("Cart fetch optional:", cartErr.message);
-        }
+      console.log('✅ Login successful:', res.data);
+
+      // ✅ Store user data in localStorage (optional)
+      if (res.data.user) {
+        localStorage.setItem('user', JSON.stringify(res.data.user));
       }
 
-     toast.success("Login successful");
+      toast.success("Login successful");
 
-const loggedInUser = res.data.user;
+      const loggedInUser = res.data.user;
 
-// Admin redirect
-if (loggedInUser.role === "admin") {
-  navigate("/admin", { replace: true });
-} else {
-  navigate("/", { replace: true });
-}
+      // ✅ Redirect based on role
+      if (loggedInUser?.role === "admin") {
+        navigate("/admin", { replace: true });
+      } else {
+        navigate(from, { replace: true });
+      }
       
     } catch (err) {
-      const errorMessage = err.response?.data?.message || "Login failed";
+      console.error('❌ Login error:', err.response?.data || err.message);
+      
+      // ✅ Better error messages
+      let errorMessage = "Login failed";
+      if (err.response?.data?.message) {
+        errorMessage = err.response.data.message;
+      } else if (err.code === 'ERR_NETWORK') {
+        errorMessage = "Cannot connect to server. Please check if backend is running.";
+      }
+      
       toast.error(errorMessage);
-      console.error("Login error:", err);
     } finally {
       setLoading(false);
     }
@@ -70,7 +71,6 @@ if (loggedInUser.role === "admin") {
       <h1 className="text-2xl font-semibold mb-6">Login</h1>
 
       <form onSubmit={handleSubmit} className="flex flex-col gap-3.5">
-        
         <input 
           type="email" 
           placeholder="Email" 
@@ -92,13 +92,12 @@ if (loggedInUser.role === "admin") {
         <button 
           type="submit" 
           disabled={loading}
-          className="py-2.5 bg-black text-white rounded-lg text-sm disabled:opacity-50"
+          className="py-2.5 bg-black text-white rounded-lg text-sm disabled:opacity-50 hover:bg-gray-800 transition-colors"
         >
           {loading ? "Logging in..." : "Login"}
         </button>
       </form>
 
-      {/* Added Forgot Password link */}
       <div className="mt-4 text-center">
         <Link 
           to="/forgot-password" 

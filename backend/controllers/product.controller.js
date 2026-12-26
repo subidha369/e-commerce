@@ -152,31 +152,25 @@ export const getProductById = async (req, res) => {
   }
 };
 
-// GET NEW ARRIVALS (Products from last 30 days with pagination)
+
+// GET NEW ARRIVALS (Latest products with pagination)
 export const getNewArrivals = async (req, res) => {
   try {
-    const page = parseInt(req.query.page) || 1;
-    const limit = parseInt(req.query.limit) || 4;
+    const page = Math.max(1, parseInt(req.query.page) || 1);
+    const limit = Math.max(1, Math.min(50, parseInt(req.query.limit) || 4));
     const skip = (page - 1) * limit;
-    
-    // Get products from last 30 days
-    const thirtyDaysAgo = new Date();
-    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-    
+
     const [products, totalProducts] = await Promise.all([
-      Product.find({ 
-        createdAt: { $gte: thirtyDaysAgo } 
-      })
+      Product.find()
         .sort({ createdAt: -1 })
         .skip(skip)
         .limit(limit)
         .lean(),
-      Product.countDocuments({ 
-        createdAt: { $gte: thirtyDaysAgo } 
-      })
+
+      Product.countDocuments()
     ]);
-    
-    res.json({
+
+    return res.status(200).json({
       success: true,
       products,
       pagination: {
@@ -188,12 +182,14 @@ export const getNewArrivals = async (req, res) => {
         hasPrevPage: page > 1
       }
     });
+
   } catch (error) {
     console.error("Get new arrivals error:", error);
-    res.status(500).json({ 
-      success: false, 
+
+    return res.status(500).json({
+      success: false,
       message: "Error fetching new arrivals",
-      error: error.message 
+      error: error.message
     });
   }
 };

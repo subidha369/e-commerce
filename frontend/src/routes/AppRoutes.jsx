@@ -14,6 +14,11 @@ import PublicCategories from "../pages/Categories";
 import Contactpage from "../pages/Contact";
 import NewArrivals from "../pages/NewArrivals";
 import ForgotPassword from "../pages/ForgotPassword";
+import Checkout from "../pages/Checkout";
+import PaymentSuccess from "../pages/PaymentSuccess";
+import Order from "../pages/Order";
+
+
 
 // Admin Layout and Pages
 import AdminLayout from "../layouts/AdminLayout.jsx";
@@ -29,6 +34,8 @@ import Profile from "../pages/admin/Profile";
 import AdminCategories from "../pages/admin/Categories";
 import AdminContacts from "../pages/admin/AdminContacts";
 
+import AdminOrders from "../pages/admin/Orders"; // ✅ Only ONE import
+
 function AppRoutes() {
   return (
     <Routes>
@@ -42,11 +49,31 @@ function AppRoutes() {
       <Route path="/contact" element={<Contactpage />} />
       <Route path="/new-arrivals" element={<NewArrivals />} />
       <Route path="/forgot-password" element={<ForgotPassword />} />
-      
+
       {/* Protected Routes - Cart */}
       <Route path="/cart" element={
         <ProtectedRoute>
           <Cart />
+        </ProtectedRoute>
+      } />
+
+
+      <Route path="/checkout" element={
+        <ProtectedRoute>
+          <Checkout />
+        </ProtectedRoute>
+      } />
+
+
+      <Route path="/paymentsuccess" element={
+        <ProtectedRoute>
+          <PaymentSuccess />
+        </ProtectedRoute>
+      } />
+
+      <Route path="/orders" element={
+        <ProtectedRoute>
+          <Order />
         </ProtectedRoute>
       } />
 

@@ -102,19 +102,23 @@ export default function Cart() {
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
           <div className="divide-y divide-gray-100">
             {items.map((item) => {
-              const product = item.product;
-              const subtotal = product?.price * item.quantity || 0;
-              const maxStock = product?.stock || 0;
-              const productId = product?._id || item.product;
-              
+              // ✅ Cart items store flat fields (name, price, image, stock is
+              // NOT stored on the item), matching cart.model.js — there is no
+              // nested `item.product` object, so we read fields directly off `item`.
+              const productId = item.productId?._id || item.productId;
+              const subtotal = (item.price || 0) * (item.quantity || 0);
+              // If your Product model/API populates stock elsewhere, wire it up;
+              // otherwise fall back to a high default so +/- isn't blocked.
+              const maxStock = item.stock ?? Infinity;
+
               return (
                 <div key={item._id || productId} className="p-6 hover:bg-gray-50/50 transition-colors">
                   <div className="flex flex-col sm:flex-row gap-6">
                     {/* Product Image */}
                     <div className="sm:w-32 h-32 flex-shrink-0 bg-gray-100 rounded-xl overflow-hidden">
                       <img
-                        src={product?.image || "https://placehold.co/400x300/fafafa/cccccc?text=No+Image"}
-                        alt={product?.name || "Product"}
+                        src={item.image || "https://placehold.co/400x300/fafafa/cccccc?text=No+Image"}
+                        alt={item.name || "Product"}
                         className="w-full h-full object-cover"
                       />
                     </div>
@@ -124,13 +128,10 @@ export default function Cart() {
                       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
                         <div className="flex-1 min-w-0">
                           <h3 className="font-bold text-gray-900 text-lg truncate">
-                            {product?.name || "Unknown Product"}
+                            {item.name || "Unknown Product"}
                           </h3>
-                          <p className="text-sm text-gray-500 truncate">
-                            {product?.category || "Uncategorized"}
-                          </p>
                           <p className="text-sm font-semibold text-gray-900 mt-2">
-                            रू {product?.price?.toLocaleString("en-IN") || 0}
+                            रू {item.price?.toLocaleString("en-IN") || 0}
                           </p>
                         </div>
 
@@ -212,3 +213,4 @@ export default function Cart() {
     </div>
   );
 }
+
