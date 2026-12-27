@@ -27,21 +27,21 @@ export const CartProvider = ({ children }) => {
 
   // ✅ Helper to check if user is logged in by making an API call
   const checkAuthStatus = useCallback(async () => {
-  try {
-    const response = await axios.get('/auth/me', {
-      withCredentials: true,
-      timeout: 5000
-    });
+    try {
+      const response = await axios.get('/auth/me', {
+        withCredentials: true,
+        timeout: 5000
+      });
 
-    return response.data?.user || null;
-  } catch (error) {
-    if (error.response?.status !== 401) {
-      console.error('Auth check error:', error);
+      return response.data?.user || null;
+    } catch (error) {
+      if (error.response?.status !== 401) {
+        console.error('Auth check error:', error);
+      }
+
+      return null;
     }
-
-    return null;
-  }
-}, []);
+  }, []);
 
   // Helper to calculate totals
   // NOTE: cart items use flat fields (productId, price, quantity) — there is
@@ -140,11 +140,11 @@ export const CartProvider = ({ children }) => {
       if (cartData && cartData.items) {
         setItems(cartData.items);
         calculateTotals(cartData.items);
-        toast.success('Added to cart! 🛒');
+        toast.success("Added to cart! 🛒");
         return { success: true, data: cartData };
       } else {
         await fetchCart(true);
-        toast.success('Added to cart! 🛒');
+        toast.success("Added to cart! 🛒");
         return { success: true };
       }
     } catch (error) {
@@ -301,34 +301,34 @@ export const CartProvider = ({ children }) => {
   //   fetchCart(true);
   // }, []); // ✅ Empty dependency array - only runs once
 
-useEffect(() => {
-  let isMounted = true;
+  useEffect(() => {
+    let isMounted = true;
 
-  const initializeCart = async () => {
-    console.log('Checking authentication...');
+    const initializeCart = async () => {
+      console.log('Checking authentication...');
 
-    const authenticatedUser = await checkAuthStatus();
+      const authenticatedUser = await checkAuthStatus();
 
-    if (!isMounted) return;
+      if (!isMounted) return;
 
-    setUser(authenticatedUser);
+      setUser(authenticatedUser);
 
-    if (authenticatedUser) {
-      console.log('User authenticated:', authenticatedUser);
-      await fetchCart(true);
-    } else {
-      console.log('User not authenticated');
-      setItems([]);
-      calculateTotals([]);
-    }
-  };
+      if (authenticatedUser) {
+        console.log('User authenticated:', authenticatedUser);
+        await fetchCart(true);
+      } else {
+        console.log('User not authenticated');
+        setItems([]);
+        calculateTotals([]);
+      }
+    };
 
-  initializeCart();
+    initializeCart();
 
-  return () => {
-    isMounted = false;
-  };
-}, [checkAuthStatus, fetchCart, calculateTotals]);
+    return () => {
+      isMounted = false;
+    };
+  }, [checkAuthStatus, fetchCart, calculateTotals]);
 
 
 

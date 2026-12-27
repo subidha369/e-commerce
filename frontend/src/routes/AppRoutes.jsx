@@ -18,6 +18,8 @@ import ForgotPassword from "../pages/ForgotPassword";
 import Checkout from "../pages/Checkout";
 import PaymentSuccess from "../pages/PaymentSuccess";
 import Order from "../pages/Order";
+import About from "../pages/About";
+import CustomerProfile from "../pages/Profile.jsx";
 
 // Admin Layout and Pages
 import AdminLayout from "../layouts/AdminLayout.jsx";
@@ -47,6 +49,7 @@ function AppRoutes() {
       <Route path="/contact" element={<Contactpage />} />
       <Route path="/new-arrivals" element={<NewArrivals />} />
       <Route path="/forgot-password" element={<ForgotPassword />} />
+      <Route path="/about" element={<About />} />
 
       {/* Protected Routes */}
       <Route
@@ -81,6 +84,14 @@ function AppRoutes() {
         element={
           <ProtectedRoute>
             <Order />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/profile"
+        element={
+          <ProtectedRoute>
+            <CustomerProfile />
           </ProtectedRoute>
         }
       />

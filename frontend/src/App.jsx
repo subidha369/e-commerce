@@ -8,6 +8,7 @@ import Navbar from "./components/Navbar.jsx";
 import Footer from "./components/Footer.jsx";
 import { useCart } from "./context/CartContext.jsx";
 import PromoBanner from "./components/PromoBanner.jsx";
+import About from "./pages/About";
 
 function App() {
   const [loading, setLoading] = useState(true);
@@ -50,8 +51,9 @@ function App() {
 
   return (
     <>
+     <PromoBanner />
       {!isAdminRoute && <Navbar />}
-<PromoBanner />
+
       <AppRoutes />
 
       {!isAdminRoute && <Footer />}

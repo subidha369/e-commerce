@@ -23,8 +23,7 @@ export default function ProductCard({ product }) {
       const result = await addToCart(product._id);
 
       if (result?.success) {
-        toast.success("Added to cart!");
-        await fetchCart();
+                await fetchCart();
       }
     } catch (error) {
       toast.error(error.message || "Could not add to cart");

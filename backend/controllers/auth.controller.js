@@ -199,6 +199,7 @@ export const logout = async (req, res) => {
 };
 
 // ✅ GET ME
+// GET ME
 export const getMe = async (req, res) => {
   try {
     res.status(200).json({
@@ -206,13 +207,15 @@ export const getMe = async (req, res) => {
         id: req.user._id,
         name: req.user.name,
         email: req.user.email,
+        contactNumber: req.user.contactNumber || "",
         role: req.user.role,
-      }
+      },
     });
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
 };
+
 
 // ✅ GET ALL USERS
 // GET ALL CUSTOMERS (ADMIN)
@@ -275,25 +278,46 @@ export const getUserDetails = async (req, res) => {
     });
   }
 };
-// ✅ UPDATE PROFILE
+// UPDATE PROFILE
 export const updateProfile = async (req, res) => {
   try {
-    const { name, email } = req.body;
+    const { name, email, contactNumber } = req.body;
 
-    if (!name || !email) {
-      return res.status(400).json({ message: "Name and email are required" });
+    if (!name?.trim() || !email?.trim()) {
+      return res.status(400).json({
+        message: "Name and email are required",
+      });
     }
 
-    const existingUser = await User.findOne({ email, _id: { $ne: req.user._id } });
+    const normalizedEmail = email.trim().toLowerCase();
+
+    const existingUser = await User.findOne({
+      email: normalizedEmail,
+      _id: { $ne: req.user._id },
+    });
+
     if (existingUser) {
-      return res.status(409).json({ message: "Email already in use by another account" });
+      return res.status(409).json({
+        message: "Email already in use by another account",
+      });
     }
 
     const user = await User.findByIdAndUpdate(
       req.user._id,
-      { name, email },
-      { new: true }
+      {
+        name: name.trim(),
+        email: normalizedEmail,
+        contactNumber: contactNumber?.trim() || "",
+      },
+      {
+        new: true,
+        runValidators: true,
+      }
     ).select("-password");
+
+    if (!user) {
+      return res.status(404).json({ message: "User not found" });
+    }
 
     res.status(200).json({
       message: "Profile updated successfully",
@@ -301,10 +325,12 @@ export const updateProfile = async (req, res) => {
         id: user._id,
         name: user.name,
         email: user.email,
+        contactNumber: user.contactNumber || "",
         role: user.role,
       },
     });
   } catch (error) {
+    console.error("Update profile error:", error);
     res.status(500).json({ message: error.message });
   }
 };

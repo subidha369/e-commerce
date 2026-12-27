@@ -311,7 +311,7 @@ export default function Register() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-3 bg-black text-white rounded-lg text-sm font-semibold hover:bg-gray-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors mt-1"
+              className="w-full py-3 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors mt-1"
             >
               {loading ? "Sending OTP..." : "Continue"}
             </button>
@@ -358,7 +358,7 @@ export default function Register() {
             <button
               type="submit"
               disabled={loading || otp.length !== 4}
-              className="w-full py-3 bg-black text-white rounded-lg text-sm font-semibold hover:bg-gray-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              className="w-full py-3 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
             >
               {loading ? "Creating Account..." : "Verify & Create Account"}
             </button>

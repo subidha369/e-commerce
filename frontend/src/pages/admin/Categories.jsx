@@ -2,6 +2,16 @@
 import { useState, useEffect } from "react";
 import axios from "axios";
 import toast from "react-hot-toast";
+import {
+  Plus,
+  Pencil,
+  Trash2,
+  FolderOpen,
+  Package,
+  X,
+  RefreshCw,
+  Tag,
+} from "lucide-react";
 
 export default function AdminCategories() {
   const [categories, setCategories] = useState([]);
@@ -151,70 +161,132 @@ export default function AdminCategories() {
     }
   };
 
-  const getCategoryEmoji = (name) => {
-    const emojiMap = {
-      laptop: "💻",
-      laptops: "💻",
-      computers: "🖥️",
-      smartphones: "📱",
-      phones: "📱",
-      mobile: "📱",
-      audio: "🎧",
-      headphones: "🎧",
-      earphones: "🎧",
-      speakers: "🔊",
-      gaming: "🎮",
-      cameras: "📷",
-      accessories: "🔌",
-      watches: "⌚",
-      wearables: "⌚",
-    };
-
-    return emojiMap[name?.toLowerCase()] || "📦";
-  };
-
   if (loading) {
     return (
       <div className="flex justify-center items-center min-h-[60vh]">
-        <div className="animate-spin rounded-full h-12 w-12 border-4 border-gray-200 border-t-red-600"></div>
+        <div className="animate-spin h-8 w-8 border-[3px] border-gray-200 border-t-[#BE1E2D] rounded-full" />
       </div>
     );
   }
 
+  const activeCount = categories.filter(
+    (cat) => cat.isActive !== false
+  ).length;
+
+  const totalAssignedProducts = categories.reduce(
+    (total, cat) => total + (cat.productCount || 0),
+    0
+  );
+
+  const inputClass =
+    "w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-lg text-sm text-gray-900 placeholder:text-gray-400 outline-none transition focus:bg-white focus:border-[#BE1E2D] focus:ring-2 focus:ring-[#BE1E2D]/10";
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pb-8">
       {/* Header */}
-      <div>
-        <h2 className="text-2xl font-bold text-gray-900">
-          Categories
-        </h2>
-        <p className="text-sm text-gray-500 mt-1">
-          {categories.length} categories · Manage your product categories
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <div className="flex items-center gap-2 text-sm text-gray-400 mb-2">
+            <span>Admin</span>
+            <span>/</span>
+            <span className="text-gray-600">Categories</span>
+          </div>
+
+          <h1 className="text-2xl font-bold tracking-tight text-gray-900">
+            Categories
+          </h1>
+
+          <p className="text-sm text-gray-500 mt-1">
+            Organize and manage your store product categories.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={fetchCategories}
+          disabled={loading}
+          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-white border border-gray-200 text-gray-700 text-sm font-medium rounded-lg hover:bg-gray-50 transition disabled:opacity-50"
+        >
+          <RefreshCw size={16} />
+          Refresh
+        </button>
       </div>
 
-      {/* Add / Edit Category */}
-      <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
-        <div className="flex justify-between items-center mb-5">
-          <h3 className="text-lg font-bold text-gray-900">
-            {editingId ? "Edit Category" : "Add New Category"}
-          </h3>
+      {/* Summary */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="bg-white border border-gray-200 rounded-xl p-4 shadow-sm flex items-center gap-3">
+          <div className="w-10 h-10 rounded-lg bg-gray-100 flex items-center justify-center text-gray-600">
+            <FolderOpen size={20} />
+          </div>
+          <div>
+            <p className="text-xs text-gray-500">Total Categories</p>
+            <p className="text-xl font-bold text-gray-900">
+              {categories.length}
+            </p>
+          </div>
+        </div>
+
+        <div className="bg-white border border-gray-200 rounded-xl p-4 shadow-sm flex items-center gap-3">
+          <div className="w-10 h-10 rounded-lg bg-emerald-50 flex items-center justify-center text-emerald-700">
+            <Tag size={20} />
+          </div>
+          <div>
+            <p className="text-xs text-gray-500">Active Categories</p>
+            <p className="text-xl font-bold text-gray-900">
+              {activeCount}
+            </p>
+          </div>
+        </div>
+
+        <div className="bg-white border border-gray-200 rounded-xl p-4 shadow-sm flex items-center gap-3">
+          <div className="w-10 h-10 rounded-lg bg-blue-50 flex items-center justify-center text-blue-700">
+            <Package size={20} />
+          </div>
+          <div>
+            <p className="text-xs text-gray-500">Assigned Products</p>
+            <p className="text-xl font-bold text-gray-900">
+              {totalAssignedProducts}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Add / Edit Form */}
+      <div className="bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden">
+        <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-lg bg-[#BE1E2D]/10 text-[#BE1E2D] flex items-center justify-center">
+              {editingId ? <Pencil size={19} /> : <Plus size={20} />}
+            </div>
+
+            <div>
+              <h2 className="text-base font-semibold text-gray-900">
+                {editingId ? "Edit Category" : "Add New Category"}
+              </h2>
+              <p className="text-xs text-gray-500 mt-0.5">
+                {editingId
+                  ? "Update the category information."
+                  : "Create a category for your products."}
+              </p>
+            </div>
+          </div>
 
           {editingId && (
             <button
               type="button"
               onClick={resetForm}
-              className="text-sm text-gray-500 hover:text-red-600"
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-gray-600 border border-gray-200 rounded-lg hover:bg-gray-50 transition"
             >
+              <X size={14} />
               Cancel
             </button>
           )}
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="p-5 space-y-5">
           <div>
             <label className="block text-sm font-semibold text-gray-700 mb-2">
-              Category Name *
+              Category Name <span className="text-[#BE1E2D]">*</span>
             </label>
 
             <input
@@ -224,64 +296,82 @@ export default function AdminCategories() {
               placeholder="e.g. Laptops"
               maxLength={100}
               required
-              className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-red-500 focus:border-red-500 outline-none text-sm"
+              className={inputClass}
             />
           </div>
 
           {editingId && (
-            <label className="flex items-center gap-2 text-sm text-gray-700">
+            <label className="flex items-center gap-3 p-3 bg-gray-50 border border-gray-200 rounded-lg cursor-pointer w-fit">
               <input
                 type="checkbox"
                 checked={isActive}
                 onChange={(e) => setIsActive(e.target.checked)}
-                className="w-4 h-4 accent-red-600"
+                className="w-4 h-4 accent-[#BE1E2D]"
               />
-              Category is active
+
+              <span className="text-sm font-medium text-gray-700">
+                Category is active
+              </span>
             </label>
           )}
 
-          <button
-            type="submit"
-            disabled={saving}
-            className="px-6 py-3 bg-red-600 hover:bg-red-700 disabled:bg-red-300 text-white rounded-xl font-medium transition text-sm"
-          >
-            {saving
-              ? "Saving..."
-              : editingId
-                ? "Update Category"
-                : "+ Add Category"}
-          </button>
-        </form>
+          <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3 pt-2">
+            <p className="text-xs text-gray-400">
+              Categories added here appear in the Add Product dropdown.
+            </p>
 
-        <p className="text-xs text-gray-400 mt-3">
-          Categories added here will appear in the Add Product dropdown.
-        </p>
+            <button
+              type="submit"
+              disabled={saving}
+              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-sm font-semibold rounded-lg transition"
+            >
+              {editingId ? <Pencil size={16} /> : <Plus size={17} />}
+              {saving
+                ? "Saving..."
+                : editingId
+                  ? "Update Category"
+                  : "Add Category"}
+            </button>
+          </div>
+        </form>
       </div>
 
       {/* Category List */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+      <div className="bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden">
+        <div className="px-5 py-4 border-b border-gray-100">
+          <h2 className="text-base font-semibold text-gray-900">
+            All Categories
+          </h2>
+          <p className="text-xs text-gray-500 mt-1">
+            Manage your existing product categories.
+          </p>
+        </div>
+
         {categories.length > 0 ? (
-          categories.map((cat) => (
-            <div
-              key={cat._id}
-              className="bg-white rounded-2xl shadow-sm border border-gray-100 hover:shadow-md transition-all overflow-hidden"
-            >
-              <div className="h-2 bg-gradient-to-r from-red-600 to-red-800"></div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 p-5">
+            {categories.map((cat) => (
+              <div
+                key={cat._id}
+                className="border border-gray-200 rounded-xl p-4 hover:border-gray-300 hover:shadow-sm transition"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-10 h-10 shrink-0 rounded-lg bg-gray-100 flex items-center justify-center text-gray-600">
+                      <FolderOpen size={19} />
+                    </div>
 
-              <div className="p-5">
-                <div className="flex items-start justify-between gap-2 mb-3">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="text-2xl">
-                      {getCategoryEmoji(cat.name)}
-                    </span>
-
-                    <h3 className="font-bold text-gray-900 text-lg break-words">
-                      {cat.name}
-                    </h3>
+                    <div className="min-w-0">
+                      <h3 className="text-sm font-semibold text-gray-900 break-words">
+                        {cat.name}
+                      </h3>
+                      <p className="text-xs text-gray-500 mt-1">
+                        {cat.productCount || 0} products
+                      </p>
+                    </div>
                   </div>
 
                   <span
-                    className={`text-xs font-medium px-2 py-1 rounded-full shrink-0 ${
+                    className={`shrink-0 px-2 py-1 rounded-md text-[11px] font-semibold ${
                       cat.isActive !== false
                         ? "bg-emerald-50 text-emerald-700"
                         : "bg-gray-100 text-gray-500"
@@ -291,47 +381,47 @@ export default function AdminCategories() {
                   </span>
                 </div>
 
-                <div className="flex items-center justify-between mt-4 pt-3 border-t border-gray-100">
-                  <span className="text-sm text-gray-500">
-                    📦 {cat.productCount || 0} products
-                  </span>
+                <div className="flex items-center gap-2 mt-5 pt-3 border-t border-gray-100">
+                  <button
+                    type="button"
+                    onClick={() => handleEdit(cat)}
+                    className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-gray-700 bg-white border border-gray-200 rounded-lg hover:bg-gray-50 transition"
+                  >
+                    <Pencil size={13} />
+                    Edit
+                  </button>
 
-                  <div className="flex items-center gap-3">
-                    <button
-                      type="button"
-                      onClick={() => handleEdit(cat)}
-                      className="text-sm font-medium text-blue-600 hover:text-blue-800"
-                    >
-                      Edit
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => handleDelete(cat)}
-                      disabled={
-                        deletingId === cat._id ||
-                        (cat.productCount || 0) > 0
-                      }
-                      title={
-                        cat.productCount > 0
-                          ? "Cannot delete a category with assigned products"
-                          : "Delete category"
-                      }
-                      className="text-sm font-medium text-red-600 hover:text-red-800 disabled:text-gray-300 disabled:cursor-not-allowed"
-                    >
-                      {deletingId === cat._id ? "Deleting..." : "Delete"}
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleDelete(cat)}
+                    disabled={
+                      deletingId === cat._id ||
+                      (cat.productCount || 0) > 0
+                    }
+                    title={
+                      (cat.productCount || 0) > 0
+                        ? "Cannot delete a category with assigned products"
+                        : "Delete category"
+                    }
+                    className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-red-600 bg-white border border-gray-200 rounded-lg hover:bg-blue-500 hover:border-blue-300 transition disabled:text-gray-300 disabled:bg-gray-50 disabled:cursor-not-allowed"
+                  >
+                    <Trash2 size={13} />
+                    {deletingId === cat._id ? "Deleting..." : "Delete"}
+                  </button>
                 </div>
               </div>
-            </div>
-          ))
+            ))}
+          </div>
         ) : (
-          <div className="col-span-full text-center py-12 bg-white rounded-2xl border border-gray-100">
-            <span className="text-5xl block mb-4">📂</span>
-            <p className="text-gray-500 font-medium text-lg">
+          <div className="text-center py-16 px-4">
+            <div className="w-14 h-14 mx-auto mb-4 rounded-xl bg-gray-100 flex items-center justify-center text-gray-400">
+              <FolderOpen size={26} />
+            </div>
+
+            <p className="text-gray-800 font-semibold">
               No categories yet
             </p>
+
             <p className="text-gray-400 text-sm mt-1">
               Add your first category using the form above.
             </p>

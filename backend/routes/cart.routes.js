@@ -1,67 +1,33 @@
 
 import express from "express";
+import { protect } from "../middleware/auth.middleware.js";
 
 import {
-  submitContact,
-  getContacts,
-  getContactById,
-  updateContactStatus,
-  sendContactReply,
-  deleteContact,
-  deleteMultipleContacts,
-} from "../controllers/contactController.js";
-
-import {
-  protect,
-  verifyAdmin,
-} from "../middleware/auth.middleware.js";
+  addToCart,
+  getCart,
+  removeFromCart,
+  clearCart,
+  updateCart,
+} from "../controllers/cart.controller.js";
 
 const router = express.Router();
 
-// Public contact form
-router.post("/contact", submitContact);
+// All cart routes require customer authentication
+router.use(protect);
 
-// Admin routes
-router.get("/admin/contacts", protect, verifyAdmin, getContacts);
+// Get logged-in user's cart
+router.get("/", getCart);
 
-// Keep bulk route before the :id route
-router.delete(
-  "/admin/contacts/bulk",
-  protect,
-  verifyAdmin,
-  deleteMultipleContacts
-);
+// Add product to cart
+router.post("/add", addToCart);
 
-// Send reply to customer
-router.post(
-  "/admin/contacts/:id/reply",
-  protect,
-  verifyAdmin,
-  sendContactReply
-);
+// Update product quantity
+router.put("/update", updateCart);
 
-// Open one message
-router.get(
-  "/admin/contacts/:id",
-  protect,
-  verifyAdmin,
-  getContactById
-);
+// Remove a product from cart
+router.delete("/remove/:productId", removeFromCart);
 
-// Manually change status
-router.patch(
-  "/admin/contacts/:id",
-  protect,
-  verifyAdmin,
-  updateContactStatus
-);
-
-// Delete one message
-router.delete(
-  "/admin/contacts/:id",
-  protect,
-  verifyAdmin,
-  deleteContact
-);
+// Clear entire cart
+router.delete("/clear", clearCart);
 
 export default router;

@@ -1,164 +1,163 @@
-// Settings.jsx
-import { useState, useEffect } from "react";
+
+import { useCallback, useEffect, useState } from "react";
 import axios from "axios";
-import { useNavigate } from "react-router-dom";
+import toast from "react-hot-toast";
+import {
+  Users,
+  ShieldCheck,
+  UserCog,
+  RefreshCw,
+  Search,
+  AlertCircle,
+  CheckCircle,
+  Settings as SettingsIcon,
+  UserRound,
+  LockKeyhole,
+  ArrowRight,
+  Shield,
+} from "lucide-react";
+
+const inputClass =
+  "w-full rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-red-500 focus:ring-2 focus:ring-red-100";
+
+function SectionHeader({ icon: Icon, title, description }) {
+  return (
+    <div className="flex items-center gap-3">
+      <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gray-100 text-gray-700">
+        <Icon size={21} />
+      </div>
+      <div>
+        <h2 className="font-bold text-gray-900">{title}</h2>
+        <p className="mt-1 text-xs text-gray-500">{description}</p>
+      </div>
+    </div>
+  );
+}
 
 function Settings() {
-  const navigate = useNavigate();
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [updating, setUpdating] = useState(false);
-  const [message, setMessage] = useState({ type: "", text: "" });
-  
-  // Password change state
-  const [passwordData, setPasswordData] = useState({
-    currentPassword: "",
-    newPassword: "",
-    confirmPassword: "",
-  });
-  
-  // Profile update state
-  const [profileData, setProfileData] = useState({
-    name: "",
-    email: "",
-  });
-  const [updatingProfile, setUpdatingProfile] = useState(false);
-  
-  // Role management state
+
   const [users, setUsers] = useState([]);
+  const [usersLoading, setUsersLoading] = useState(false);
+
   const [selectedUser, setSelectedUser] = useState("");
   const [newRole, setNewRole] = useState("");
   const [roleLoading, setRoleLoading] = useState(false);
+  const [userSearch, setUserSearch] = useState("");
 
-  useEffect(() => {
-    fetchCurrentUser();
-    fetchAllUsers();
-  }, []);
+  const isAdmin = user?.role === "admin";
 
-  const fetchCurrentUser = async () => {
+  const fetchAllUsers = useCallback(async () => {
     try {
-      const res = await axios.get("/auth/me", { withCredentials: true });
-      const userData = res.data.user;
-      setUser(userData);
-      setProfileData({
-        name: userData.name || "",
-        email: userData.email || "",
+      setUsersLoading(true);
+
+      const res = await axios.get("/auth/users", {
+        withCredentials: true,
       });
-    } catch (err) {
-      console.error("Failed to fetch user:", err);
-      setMessage({ type: "error", text: "Failed to load user data" });
-    } finally {
-      setLoading(false);
-    }
-  };
 
-  const fetchAllUsers = async () => {
-    try {
-      // Using your existing getAllUsers endpoint
-      const res = await axios.get("/auth/users", { withCredentials: true });
-      setUsers(res.data);
+      setUsers(Array.isArray(res.data) ? res.data : []);
     } catch (err) {
       console.error("Failed to fetch users:", err);
-      // Don't show error to user, just log it
-    }
-  };
-
-  const handlePasswordChange = async (e) => {
-    e.preventDefault();
-    
-    // Validation
-    if (passwordData.newPassword !== passwordData.confirmPassword) {
-      setMessage({ type: "error", text: "New passwords do not match" });
-      return;
-    }
-    
-    if (passwordData.newPassword.length < 6) {
-      setMessage({ type: "error", text: "Password must be at least 6 characters" });
-      return;
-    }
-
-    setUpdating(true);
-    setMessage({ type: "", text: "" });
-
-    try {
-      await axios.post(
-        "/auth/change-password",
-        {
-          currentPassword: passwordData.currentPassword,
-          newPassword: passwordData.newPassword,
-        },
-        { withCredentials: true }
+      toast.error(
+        err.response?.data?.message || "Failed to load users."
       );
-      
-      setMessage({ type: "success", text: "Password changed successfully!" });
-      setPasswordData({
-        currentPassword: "",
-        newPassword: "",
-        confirmPassword: "",
-      });
-    } catch (err) {
-      setMessage({
-        type: "error",
-        text: err.response?.data?.message || "Failed to change password",
-      });
     } finally {
-      setUpdating(false);
+      setUsersLoading(false);
     }
-  };
+  }, []);
 
-  const handleProfileUpdate = async (e) => {
-    e.preventDefault();
-    
-    if (!profileData.name || !profileData.email) {
-      setMessage({ type: "error", text: "Name and email are required" });
-      return;
-    }
+  useEffect(() => {
+    let mounted = true;
 
-    setUpdatingProfile(true);
-    setMessage({ type: "", text: "" });
+    const loadSettings = async () => {
+      try {
+        const res = await axios.get("/auth/me", {
+          withCredentials: true,
+        });
 
-    try {
-      const res = await axios.put(
-        "/auth/update-profile",
-        {
-          name: profileData.name,
-          email: profileData.email,
-        },
-        { withCredentials: true }
-      );
-      
-      setUser(res.data.user);
-      setMessage({ type: "success", text: "Profile updated successfully!" });
-      
-      // Refresh user list if email changed
-      fetchAllUsers();
-    } catch (err) {
-      setMessage({
-        type: "error",
-        text: err.response?.data?.message || "Failed to update profile",
-      });
-    } finally {
-      setUpdatingProfile(false);
-    }
-  };
+        if (!mounted) return;
+
+        const userData = res.data.user;
+        setUser(userData);
+
+        if (userData.role === "admin") {
+          try {
+            setUsersLoading(true);
+
+            const usersRes = await axios.get("/auth/users", {
+              withCredentials: true,
+            });
+
+            if (mounted) {
+              setUsers(
+                Array.isArray(usersRes.data) ? usersRes.data : []
+              );
+            }
+          } catch (err) {
+            console.error("Failed to load users:", err);
+
+            if (mounted) {
+              toast.error("Could not load user management data.");
+            }
+          } finally {
+            if (mounted) setUsersLoading(false);
+          }
+        }
+      } catch (err) {
+        console.error("Failed to load settings:", err);
+
+        if (mounted) {
+          toast.error(
+            err.response?.data?.message || "Failed to load settings."
+          );
+        }
+      } finally {
+        if (mounted) setLoading(false);
+      }
+    };
+
+    loadSettings();
+
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   const handleRoleChange = async (e) => {
     e.preventDefault();
-    
+
     if (!selectedUser || !newRole) {
-      setMessage({ type: "error", text: "Please select a user and role" });
+      toast.error("Select a user and a role.");
       return;
     }
 
-    // Prevent changing own role
-    const targetUser = users.find(u => u._id === selectedUser);
-    if (targetUser && targetUser.email === user?.email) {
-      setMessage({ type: "error", text: "You cannot change your own role!" });
+    const targetUser = users.find(
+      (item) => item._id === selectedUser
+    );
+
+    if (!targetUser) {
+      toast.error("Selected user could not be found.");
       return;
     }
+
+    if (targetUser._id === user?._id || targetUser._id === user?.id) {
+      toast.error("You cannot change your own role.");
+      return;
+    }
+
+    if (targetUser.role === newRole) {
+      toast.error("This user already has that role.");
+      return;
+    }
+
+    const confirmed = window.confirm(
+      `Are you sure you want to change ${targetUser.name}'s role to ${newRole}?`
+    );
+
+    if (!confirmed) return;
 
     setRoleLoading(true);
-    setMessage({ type: "", text: "" });
 
     try {
       await axios.put(
@@ -166,317 +165,400 @@ function Settings() {
         { role: newRole },
         { withCredentials: true }
       );
-      
-      setMessage({ type: "success", text: "User role updated successfully!" });
+
+      toast.success("User role updated successfully.");
+
       setSelectedUser("");
       setNewRole("");
-      fetchAllUsers(); // Refresh user list
+
+      await fetchAllUsers();
     } catch (err) {
-      setMessage({
-        type: "error",
-        text: err.response?.data?.message || "Failed to update role",
-      });
+      toast.error(
+        err.response?.data?.message || "Failed to update user role."
+      );
     } finally {
       setRoleLoading(false);
     }
   };
 
-  const handleForgotPassword = () => {
-    // Show a modal or navigate to forgot password page
-    // You can implement this based on your OTP flow
-    setMessage({ 
-      type: "info", 
-      text: "Please contact admin to reset your password, or use the 'Forgot Password' link on login page." 
-    });
-  };
+  const filteredUsers = users.filter((item) => {
+    const search = userSearch.toLowerCase().trim();
+
+    return (
+      item.name?.toLowerCase().includes(search) ||
+      item.email?.toLowerCase().includes(search)
+    );
+  });
+
+  const selectedUserData = users.find(
+    (item) => item._id === selectedUser
+  );
+
+  const adminCount = users.filter(
+    (item) => item.role === "admin"
+  ).length;
+
+  const customerCount = users.filter(
+    (item) => item.role === "user"
+  ).length;
 
   if (loading) {
     return (
-      <div className="flex justify-center items-center min-h-[60vh]">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-14 w-14 border-4 border-red-200 border-t-red-600 mx-auto mb-4"></div>
-          <p className="text-gray-500 font-medium">Loading settings...</p>
-        </div>
+      <div className="flex min-h-[400px] flex-col items-center justify-center gap-3">
+        <div className="h-10 w-10 animate-spin rounded-full border-4 border-gray-200 border-t-red-600" />
+        <p className="text-sm text-gray-500">
+          Loading settings...
+        </p>
       </div>
     );
   }
 
   return (
-    <div className="max-w-7xl mx-auto space-y-6">
-      {/* Header */}
-      <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
-        <h1 className="text-2xl font-bold text-gray-900">Settings</h1>
-        <p className="text-gray-500 mt-1">Manage your account preferences</p>
+    <div className="mx-auto max-w-7xl space-y-6 pb-8">
+
+      {/* Page Header */}
+      <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:p-6">
+        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wider text-red-600">
+              Administration
+            </p>
+
+            <h1 className="mt-1 text-2xl font-bold tracking-tight text-gray-900">
+              Settings
+            </h1>
+
+            <p className="mt-1 text-sm text-gray-500">
+              Manage administrative settings and user permissions.
+            </p>
+          </div>
+
+          <div className="flex items-center gap-3 rounded-xl border border-gray-200 bg-gray-50 px-4 py-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-gray-200 font-bold text-gray-700">
+              {(user?.name || "A").charAt(0).toUpperCase()}
+            </div>
+
+            <div>
+              <p className="text-sm font-semibold text-gray-900">
+                {user?.name || "Administrator"}
+              </p>
+              <p className="text-xs capitalize text-gray-500">
+                {user?.role}
+              </p>
+            </div>
+
+            <ShieldCheck size={19} className="text-emerald-600" />
+          </div>
+        </div>
       </div>
 
-      {/* Message Display */}
-      {message.text && (
-        <div className={`rounded-2xl p-4 flex items-center gap-3 ${
-          message.type === "success" 
-            ? "bg-green-50 border border-green-200 text-green-800" 
-            : message.type === "error"
-            ? "bg-red-50 border border-red-200 text-red-800"
-            : "bg-blue-50 border border-blue-200 text-blue-800"
-        }`}>
-          <span className="text-2xl">
-            {message.type === "success" ? "✅" : message.type === "error" ? "❌" : "ℹ️"}
-          </span>
-          <p className="font-medium flex-1">{message.text}</p>
-          <button 
-            onClick={() => setMessage({ type: "", text: "" })}
-            className="text-gray-400 hover:text-gray-600"
-          >
-            ✕
-          </button>
-        </div>
-      )}
-
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        
-        {/* Profile Update Section */}
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
-          <div className="flex items-center gap-3 mb-6">
-            <div className="p-2 bg-blue-100 rounded-xl">
-              <span className="text-2xl">👤</span>
-            </div>
-            <div>
-              <h2 className="text-lg font-bold text-gray-900">Profile Information</h2>
-              <p className="text-sm text-gray-500">Update your name and email</p>
-            </div>
-          </div>
-
-          <form onSubmit={handleProfileUpdate} className="space-y-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Full Name
-              </label>
-              <input
-                type="text"
-                value={profileData.name}
-                onChange={(e) => setProfileData({ ...profileData, name: e.target.value })}
-                className="w-full px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-red-500 focus:border-red-500 outline-none transition"
-                required
-                placeholder="Enter your name"
-              />
+      {/* Account Settings Information */}
+      <section className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:p-6">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-3">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gray-100 text-gray-700">
+              <UserRound size={21} />
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Email Address
-              </label>
-              <input
-                type="email"
-                value={profileData.email}
-                onChange={(e) => setProfileData({ ...profileData, email: e.target.value })}
-                className="w-full px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-red-500 focus:border-red-500 outline-none transition"
-                required
-                placeholder="Enter your email"
-              />
-              <p className="text-xs text-gray-500 mt-1">
-                Changing email will affect your login credentials
+              <h2 className="font-bold text-gray-900">
+                Personal Account Settings
+              </h2>
+
+              <p className="mt-1 text-sm text-gray-500">
+                Update your personal information and password from your Profile page.
               </p>
             </div>
-
-            <div className="flex items-center justify-between pt-2">
-              <span className="text-sm text-gray-600">
-                Role: <span className="font-semibold text-red-600">{user?.role}</span>
-              </span>
-              <button
-                type="submit"
-                disabled={updatingProfile}
-                className="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-6 rounded-xl transition disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {updatingProfile ? "Updating..." : "Update Profile"}
-              </button>
-            </div>
-          </form>
-        </div>
-
-        {/* Password Change Section */}
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
-          <div className="flex items-center gap-3 mb-6">
-            <div className="p-2 bg-red-100 rounded-xl">
-              <span className="text-2xl">🔒</span>
-            </div>
-            <div>
-              <h2 className="text-lg font-bold text-gray-900">Change Password</h2>
-              <p className="text-sm text-gray-500">Update your password regularly</p>
-            </div>
           </div>
 
-          <form onSubmit={handlePasswordChange} className="space-y-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Current Password
-              </label>
-              <input
-                type="password"
-                value={passwordData.currentPassword}
-                onChange={(e) => setPasswordData({ ...passwordData, currentPassword: e.target.value })}
-                className="w-full px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-red-500 focus:border-red-500 outline-none transition"
-                required
-                placeholder="Enter current password"
+          <div className="flex items-center gap-2 text-sm font-medium text-gray-500">
+            <LockKeyhole size={16} />
+            Managed in Profile
+          </div>
+        </div>
+      </section>
+
+      {/* Access Management */}
+      {isAdmin ? (
+        <section className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
+
+          <div className="border-b border-gray-100 p-5 sm:p-6">
+            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+              <SectionHeader
+                icon={Users}
+                title="User Access Management"
+                description="Manage registered accounts and their access permissions."
               />
-            </div>
 
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                New Password
-              </label>
-              <input
-                type="password"
-                value={passwordData.newPassword}
-                onChange={(e) => setPasswordData({ ...passwordData, newPassword: e.target.value })}
-                className="w-full px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-red-500 focus:border-red-500 outline-none transition"
-                required
-                placeholder="Enter new password (min. 6 characters)"
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Confirm New Password
-              </label>
-              <input
-                type="password"
-                value={passwordData.confirmPassword}
-                onChange={(e) => setPasswordData({ ...passwordData, confirmPassword: e.target.value })}
-                className="w-full px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-red-500 focus:border-red-500 outline-none transition"
-                required
-                placeholder="Confirm new password"
-              />
-            </div>
-
-            <button
-              type="submit"
-              disabled={updating}
-              className="w-full bg-red-600 hover:bg-red-700 text-white font-semibold py-2.5 px-4 rounded-xl transition disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {updating ? "Changing..." : "Change Password"}
-            </button>
-
-            <div className="text-center">
               <button
                 type="button"
-                onClick={handleForgotPassword}
-                className="text-sm text-red-600 hover:text-red-700 font-medium"
+                onClick={fetchAllUsers}
+                disabled={usersLoading}
+                className="inline-flex items-center justify-center gap-2 rounded-xl border border-gray-200 px-4 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-50 disabled:opacity-50"
               >
-                Forgot Password?
+                <RefreshCw
+                  size={15}
+                  className={usersLoading ? "animate-spin" : ""}
+                />
+                Refresh
               </button>
             </div>
-          </form>
-        </div>
 
-        {/* Role Management Section - Only visible to admins */}
-        {user?.role === "admin" && (
-          <div className="lg:col-span-2 bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
-            <div className="flex items-center gap-3 mb-6">
-              <div className="p-2 bg-purple-100 rounded-xl">
-                <span className="text-2xl">👥</span>
-              </div>
-              <div>
-                <h2 className="text-lg font-bold text-gray-900">Role Management</h2>
-                <p className="text-sm text-gray-500">Change user roles (Admin/User)</p>
-              </div>
-            </div>
-
-            {/* Current User Info */}
-            <div className="mb-6 p-4 bg-amber-50 rounded-xl border border-amber-200">
-              <p className="text-xs text-amber-700 mb-1">⚠️ Security Notice</p>
-              <p className="text-sm text-amber-800">
-                Your role ({user?.role}) cannot be changed by others. Only you have access to this panel.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              {/* Role Change Form */}
-              <div>
-                <form onSubmit={handleRoleChange} className="space-y-4">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Select User
-                    </label>
-                    <select
-                      value={selectedUser}
-                      onChange={(e) => {
-                        setSelectedUser(e.target.value);
-                        const user = users.find(u => u._id === e.target.value);
-                        if (user) setNewRole(user.role);
-                      }}
-                      className="w-full px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-red-500 focus:border-red-500 outline-none transition"
-                      required
-                    >
-                      <option value="">Choose a user</option>
-                      {users
-                        .filter(u => u.email !== user?.email) // Exclude current user
-                        .map((u) => (
-                          <option key={u._id} value={u._id}>
-                            {u.name} ({u.email}) - Current: {u.role}
-                          </option>
-                        ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      New Role
-                    </label>
-                    <select
-                      value={newRole}
-                      onChange={(e) => setNewRole(e.target.value)}
-                      className="w-full px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-red-500 focus:border-red-500 outline-none transition"
-                      required
-                    >
-                      <option value="">Select role</option>
-                      <option value="admin">Admin</option>
-                      <option value="user">User</option>
-                    </select>
-                  </div>
-
-                  <button
-                    type="submit"
-                    disabled={roleLoading || !selectedUser}
-                    className="w-full bg-purple-600 hover:bg-purple-700 text-white font-semibold py-2.5 px-4 rounded-xl transition disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    {roleLoading ? "Updating..." : "Change User Role"}
-                  </button>
-                </form>
-              </div>
-
-              {/* Users List */}
-              <div>
-                <h3 className="font-semibold text-gray-900 mb-3">All Users</h3>
-                <div className="space-y-2 max-h-96 overflow-y-auto pr-2">
-                  {users.map((u) => (
-                    <div key={u._id} className="flex items-center justify-between p-3 bg-gray-50 rounded-xl hover:bg-gray-100 transition">
-                      <div className="flex-1 min-w-0">
-                        <p className="font-medium text-gray-900 text-sm truncate">{u.name}</p>
-                        <p className="text-xs text-gray-500 truncate">{u.email}</p>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <span className={`text-xs px-2 py-1 rounded-full font-medium ${
-                          u.role === "admin" 
-                            ? "bg-red-100 text-red-700" 
-                            : "bg-gray-100 text-gray-700"
-                        }`}>
-                          {u.role}
-                        </span>
-                        {u.email === user?.email && (
-                          <span className="text-xs bg-green-100 text-green-700 px-2 py-1 rounded-full">
-                            You
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                  {users.length === 0 && (
-                    <p className="text-center text-gray-500 py-4">No users found</p>
-                  )}
+            {/* Statistics */}
+            <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="rounded-xl border border-gray-100 bg-gray-50 p-4">
+                <div className="flex items-center justify-between">
+                  <p className="text-xs font-medium text-gray-500">
+                    Total Accounts
+                  </p>
+                  <Users size={18} className="text-gray-400" />
                 </div>
+                <p className="mt-2 text-2xl font-bold text-gray-900">
+                  {users.length}
+                </p>
+              </div>
+
+              <div className="rounded-xl border border-gray-100 bg-gray-50 p-4">
+                <div className="flex items-center justify-between">
+                  <p className="text-xs font-medium text-gray-500">
+                    Administrators
+                  </p>
+                  <ShieldCheck size={18} className="text-red-500" />
+                </div>
+                <p className="mt-2 text-2xl font-bold text-gray-900">
+                  {adminCount}
+                </p>
+              </div>
+
+              <div className="rounded-xl border border-gray-100 bg-gray-50 p-4">
+                <div className="flex items-center justify-between">
+                  <p className="text-xs font-medium text-gray-500">
+                    Customers
+                  </p>
+                  <UserRound size={18} className="text-gray-400" />
+                </div>
+                <p className="mt-2 text-2xl font-bold text-gray-900">
+                  {customerCount}
+                </p>
               </div>
             </div>
           </div>
-        )}
+
+          <div className="grid grid-cols-1 gap-6 p-5 sm:p-6 xl:grid-cols-2">
+
+            {/* Role Management Form */}
+            <div>
+              <div className="mb-5 flex items-center gap-2">
+                <UserCog size={19} className="text-gray-600" />
+                <h3 className="font-bold text-gray-900">
+                  Change User Role
+                </h3>
+              </div>
+
+              <form onSubmit={handleRoleChange} className="space-y-4">
+                <div>
+                  <label className="mb-2 block text-sm font-medium text-gray-700">
+                    Select Account
+                  </label>
+
+                  <select
+                    value={selectedUser}
+                    onChange={(e) => {
+                      const id = e.target.value;
+                      setSelectedUser(id);
+
+                      const target = users.find(
+                        (item) => item._id === id
+                      );
+
+                      setNewRole(target?.role || "");
+                    }}
+                    className={inputClass}
+                    required
+                  >
+                    <option value="">Choose an account</option>
+
+                    {users
+                      .filter(
+                        (item) =>
+                          item._id !== user?._id &&
+                          item._id !== user?.id
+                      )
+                      .map((item) => (
+                        <option key={item._id} value={item._id}>
+                          {item.name} ({item.email})
+                        </option>
+                      ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="mb-2 block text-sm font-medium text-gray-700">
+                    New Role
+                  </label>
+
+                  <select
+                    value={newRole}
+                    onChange={(e) => setNewRole(e.target.value)}
+                    className={inputClass}
+                    required
+                    disabled={!selectedUser}
+                  >
+                    <option value="">Select a role</option>
+                    <option value="user">User / Customer</option>
+                    <option value="admin">Administrator</option>
+                  </select>
+                </div>
+
+                {selectedUserData && (
+                  <div className="rounded-xl border border-amber-200 bg-amber-50 p-3">
+                    <p className="flex items-center gap-2 text-xs font-semibold text-amber-800">
+                      <AlertCircle size={15} />
+                      You are changing this account's permissions.
+                    </p>
+                    <p className="mt-1 text-xs text-amber-700">
+                      Current role: {selectedUserData.role}
+                    </p>
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={
+                    roleLoading ||
+                    !selectedUser ||
+                    !newRole ||
+                    selectedUserData?.role === newRole
+                  }
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gray-900 px-5 py-3 text-sm font-semibold text-white transition hover:bg-gray-700 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <ShieldCheck size={16} />
+                  {roleLoading ? "Updating..." : "Update Permissions"}
+                </button>
+              </form>
+
+              <div className="mt-5 rounded-xl border border-gray-200 bg-gray-50 p-4">
+                <p className="flex items-center gap-2 text-xs font-semibold text-gray-700">
+                  <Shield size={15} />
+                  Permission Management
+                </p>
+                <p className="mt-2 text-xs leading-relaxed text-gray-500">
+                  Administrators have access to the admin panel. Customers
+                  have access to normal shopping features. You cannot change
+                  your own role.
+                </p>
+              </div>
+            </div>
+
+            {/* Registered User List */}
+            <div>
+              <div className="mb-4 flex items-center justify-between">
+                <h3 className="font-bold text-gray-900">
+                  Registered Accounts
+                </h3>
+                <span className="rounded-full bg-gray-100 px-3 py-1 text-xs font-semibold text-gray-600">
+                  {filteredUsers.length} results
+                </span>
+              </div>
+
+              <div className="relative mb-4">
+                <Search
+                  size={17}
+                  className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"
+                />
+
+                <input
+                  type="text"
+                  value={userSearch}
+                  onChange={(e) => setUserSearch(e.target.value)}
+                  placeholder="Search by name or email..."
+                  className={`${inputClass} pl-11`}
+                />
+              </div>
+
+              <div className="max-h-[390px] space-y-2 overflow-y-auto pr-1">
+                {usersLoading ? (
+                  <div className="flex flex-col items-center justify-center gap-3 py-12">
+                    <RefreshCw size={23} className="animate-spin text-gray-400" />
+                    <p className="text-sm text-gray-500">Loading accounts...</p>
+                  </div>
+                ) : filteredUsers.length === 0 ? (
+                  <div className="rounded-xl border border-dashed border-gray-200 py-12 text-center">
+                    <Users size={28} className="mx-auto text-gray-300" />
+                    <p className="mt-3 text-sm font-medium text-gray-700">
+                      No accounts found
+                    </p>
+                    <p className="mt-1 text-xs text-gray-400">
+                      Try another search term.
+                    </p>
+                  </div>
+                ) : (
+                  filteredUsers.map((item) => (
+                    <div
+                      key={item._id}
+                      className="flex items-center justify-between gap-3 rounded-xl border border-gray-100 p-3 transition hover:border-gray-200 hover:bg-gray-50"
+                    >
+                      <div className="flex min-w-0 items-center gap-3">
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gray-100 text-sm font-bold text-gray-600">
+                          {(item.name || "U").charAt(0).toUpperCase()}
+                        </div>
+
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-semibold text-gray-900">
+                            {item.name || "Unknown"}
+                            {(item._id === user?._id ||
+                              item._id === user?.id) && (
+                              <span className="ml-2 text-xs font-medium text-gray-400">
+                                (You)
+                              </span>
+                            )}
+                          </p>
+                          <p className="truncate text-xs text-gray-500">
+                            {item.email}
+                          </p>
+                        </div>
+                      </div>
+
+                      <span
+                        className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${
+                          item.role === "admin"
+                            ? "bg-red-50 text-red-700"
+                            : "bg-gray-100 text-gray-600"
+                        }`}
+                      >
+                        {item.role === "admin" ? "Admin" : "Customer"}
+                      </span>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
+        </section>
+      ) : (
+        <section className="rounded-2xl border border-gray-200 bg-white p-8 text-center shadow-sm">
+          <Shield size={32} className="mx-auto text-gray-300" />
+          <h2 className="mt-3 font-bold text-gray-900">
+            Administrative Settings
+          </h2>
+          <p className="mt-2 text-sm text-gray-500">
+            User access management is available to administrators only.
+          </p>
+        </section>
+      )}
+
+      {/* Footer */}
+      <div className="flex items-start gap-3 rounded-xl border border-gray-200 bg-gray-50 p-4">
+        <CheckCircle size={18} className="mt-0.5 shrink-0 text-emerald-600" />
+        <div>
+          <p className="text-sm font-semibold text-gray-800">
+            Settings and permissions
+          </p>
+          <p className="mt-1 text-xs leading-relaxed text-gray-500">
+            Changes to user roles affect account permissions. Always verify
+            the selected account before updating its access level.
+          </p>
+        </div>
       </div>
     </div>
   );

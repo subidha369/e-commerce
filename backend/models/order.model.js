@@ -26,7 +26,39 @@ const orderItemSchema = new mongoose.Schema({
   },
 });
 
-// Records actual fulfillment status changes.
+// Customer delivery information
+const deliveryInfoSchema = new mongoose.Schema(
+  {
+    name: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    phone: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    city: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    address: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    instructions: {
+      type: String,
+      default: "",
+      trim: true,
+    },
+  },
+  { _id: false }
+);
+
+// Order status history
 const orderStatusHistorySchema = new mongoose.Schema(
   {
     status: {
@@ -49,40 +81,51 @@ const orderSchema = new mongoose.Schema(
       ref: "User",
       required: true,
     },
+
     items: [orderItemSchema],
+
     totalAmount: {
       type: Number,
       required: true,
     },
 
-    // Payment status: controlled by the payment gateway.
+    // Payment status
     status: {
       type: String,
       enum: ["pending", "completed", "failed"],
       default: "pending",
     },
 
-    // Fulfillment status: controlled by the admin.
+    // Delivery/fulfillment status
     orderStatus: {
       type: String,
       enum: ["pending", "processing", "delivered", "cancelled"],
       default: "pending",
     },
-
-    // History of actual fulfillment status changes.
+    paidAt: {
+      type: Date,
+      default: null,
+    },
     orderStatusHistory: {
       type: [orderStatusHistorySchema],
       default: [],
+    },
+
+    deliveryInfo: {
+      type: deliveryInfoSchema,
+      default: undefined,
     },
 
     paymentMethod: {
       type: String,
       default: "khalti",
     },
+
     pidx: {
       type: String,
       index: true,
     },
+
     transactionId: String,
     purchaseOrderId: String,
   },

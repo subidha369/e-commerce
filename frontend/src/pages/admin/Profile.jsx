@@ -1,23 +1,46 @@
+
 import { useState, useEffect } from "react";
 import axios from "axios";
 import toast from "react-hot-toast";
+import {
+  UserRound,
+  Mail,
+  ShieldCheck,
+  LockKeyhole,
+  CalendarDays,
+  Pencil,
+  Save,
+  Eye,
+  EyeOff,
+  CheckCircle2,
+  AlertCircle,
+  RefreshCw,
+  ChevronRight,
+} from "lucide-react";
 
 export default function Profile() {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState("profile");
 
-  // Profile form state
-  const [profileForm, setProfileForm] = useState({ name: "", email: "" });
+  const [profileForm, setProfileForm] = useState({
+    name: "",
+    email: "",
+  });
   const [profileLoading, setProfileLoading] = useState(false);
 
-  // Password form state
   const [passwordForm, setPasswordForm] = useState({
     currentPassword: "",
     newPassword: "",
     confirmPassword: "",
   });
   const [passwordLoading, setPasswordLoading] = useState(false);
+
+  const [showPasswords, setShowPasswords] = useState({
+    current: false,
+    new: false,
+    confirm: false,
+  });
 
   useEffect(() => {
     fetchUserProfile();
@@ -26,10 +49,18 @@ export default function Profile() {
   const fetchUserProfile = async () => {
     try {
       setLoading(true);
-      const res = await axios.get("/auth/me", { withCredentials: true });
+
+      const res = await axios.get("/auth/me", {
+        withCredentials: true,
+      });
+
       const userData = res.data.user || res.data;
+
       setUser(userData);
-      setProfileForm({ name: userData.name || "", email: userData.email || "" });
+      setProfileForm({
+        name: userData.name || "",
+        email: userData.email || "",
+      });
     } catch (err) {
       toast.error("Failed to load profile");
     } finally {
@@ -47,13 +78,34 @@ export default function Profile() {
 
     try {
       setProfileLoading(true);
-      const res = await axios.put("/auth/profile", profileForm, {
-        withCredentials: true,
+
+      const res = await axios.put(
+        "/auth/profile",
+        {
+          name: profileForm.name.trim(),
+          email: profileForm.email.trim(),
+        },
+        { withCredentials: true }
+      );
+
+      const updatedUser = res.data.user || {
+        ...user,
+        name: profileForm.name.trim(),
+        email: profileForm.email.trim(),
+      };
+
+      setUser(updatedUser);
+
+      setProfileForm({
+        name: updatedUser.name || "",
+        email: updatedUser.email || "",
       });
-      setUser(res.data.user);
+
       toast.success("Profile updated successfully!");
     } catch (err) {
-      toast.error(err.response?.data?.message || "Failed to update profile");
+      toast.error(
+        err.response?.data?.message || "Failed to update profile"
+      );
     } finally {
       setProfileLoading(false);
     }
@@ -62,7 +114,11 @@ export default function Profile() {
   const handlePasswordChange = async (e) => {
     e.preventDefault();
 
-    if (!passwordForm.currentPassword || !passwordForm.newPassword || !passwordForm.confirmPassword) {
+    if (
+      !passwordForm.currentPassword ||
+      !passwordForm.newPassword ||
+      !passwordForm.confirmPassword
+    ) {
       toast.error("All password fields are required");
       return;
     }
@@ -84,6 +140,7 @@ export default function Profile() {
 
     try {
       setPasswordLoading(true);
+
       await axios.put(
         "/auth/change-password",
         {
@@ -92,261 +149,513 @@ export default function Profile() {
         },
         { withCredentials: true }
       );
+
       toast.success("Password changed successfully!");
-      setPasswordForm({ currentPassword: "", newPassword: "", confirmPassword: "" });
+
+      setPasswordForm({
+        currentPassword: "",
+        newPassword: "",
+        confirmPassword: "",
+      });
+
+      setShowPasswords({
+        current: false,
+        new: false,
+        confirm: false,
+      });
     } catch (err) {
-      toast.error(err.response?.data?.message || "Failed to change password");
+      toast.error(
+        err.response?.data?.message || "Failed to change password"
+      );
     } finally {
       setPasswordLoading(false);
     }
   };
 
-  const getAvatarColor = (name) => {
-    const colors = [
-      "from-red-500 to-red-700",
-      "from-blue-500 to-blue-700",
-      "from-green-500 to-green-700",
-      "from-purple-500 to-purple-700",
-    ];
-    const index = (name || "A").charCodeAt(0) % colors.length;
-    return colors[index];
+  const togglePassword = (field) => {
+    setShowPasswords((prev) => ({
+      ...prev,
+      [field]: !prev[field],
+    }));
   };
+
+  const getInitials = (name) => {
+    return (
+      name
+        ?.trim()
+        .split(/\s+/)
+        .slice(0, 2)
+        .map((part) => part.charAt(0).toUpperCase())
+        .join("") || "U"
+    );
+  };
+
+  const memberSince = user?.createdAt
+    ? new Date(user.createdAt).toLocaleDateString("en-US", {
+        month: "long",
+        year: "numeric",
+      })
+    : "N/A";
+
+  const passwordsMatch =
+    !passwordForm.confirmPassword ||
+    passwordForm.newPassword === passwordForm.confirmPassword;
+
+  const inputClass =
+    "w-full px-4 py-3 border border-gray-200 rounded-xl text-sm text-gray-800 bg-white outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition";
 
   if (loading) {
     return (
-      <div className="flex justify-center items-center min-h-[60vh]">
-        <div className="animate-spin rounded-full h-12 w-12 border-4 border-red-200 border-t-red-600"></div>
+      <div className="min-h-[60vh] flex flex-col items-center justify-center gap-3">
+        <div className="w-10 h-10 border-[3px] border-gray-200 border-t-blue-600 rounded-full animate-spin" />
+        <p className="text-sm text-gray-500">
+          Loading your account...
+        </p>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <div className="max-w-3xl mx-auto bg-white border border-gray-200 rounded-2xl p-8 text-center">
+        <AlertCircle className="w-10 h-10 text-gray-400 mx-auto mb-3" />
+
+        <h2 className="text-lg font-semibold text-gray-900">
+          Unable to load profile
+        </h2>
+
+        <p className="text-sm text-gray-500 mt-1 mb-5">
+          Please try loading your account information again.
+        </p>
+
+        <button
+          onClick={fetchUserProfile}
+          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700 transition"
+        >
+          <RefreshCw size={16} />
+          Try Again
+        </button>
       </div>
     );
   }
 
   return (
-    <div className="max-w-3xl mx-auto space-y-6">
-      {/* Header */}
-      <div>
-        <h2 className="text-2xl font-bold text-gray-900">Profile Settings</h2>
-        <p className="text-sm text-gray-500 mt-1">Manage your account information</p>
+    <div className="max-w-5xl mx-auto space-y-6 pb-10">
+
+      {/* Page heading */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-blue-600 mb-1">
+            MY ACCOUNT
+          </p>
+
+          <h1 className="text-2xl sm:text-3xl font-bold text-gray-950 tracking-tight">
+            Account Settings
+          </h1>
+
+          <p className="text-sm text-gray-500 mt-1">
+            Manage your personal information and account security.
+          </p>
+        </div>
+
+        <button
+          onClick={fetchUserProfile}
+          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 border border-gray-200 rounded-xl text-sm font-medium text-gray-700 hover:border-blue-300 hover:text-blue-600 hover:bg-blue-50 transition"
+        >
+          <RefreshCw size={15} />
+          Refresh
+        </button>
       </div>
 
-      {/* Profile Card with Avatar */}
-      <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-        {/* Banner */}
-        <div className="h-24 bg-gradient-to-r from-red-600 to-red-800"></div>
+      {/* Account overview */}
+      <div className="bg-white border border-gray-200 rounded-2xl shadow-sm overflow-hidden">
+        <div className="px-5 sm:px-8 py-6">
 
-        <div className="px-6 pb-6">
-          {/* Avatar */}
-          <div className="flex justify-center -mt-10">
-            <div
-              className={`w-20 h-20 rounded-2xl bg-gradient-to-br ${getAvatarColor(
-                user?.name
-              )} flex items-center justify-center text-white font-bold text-3xl shadow-xl ring-4 ring-white`}
-            >
-              {user?.name?.charAt(0)?.toUpperCase() || "A"}
+          <div className="flex flex-col sm:flex-row sm:items-center gap-4">
+
+            {/* Updated profile avatar */}
+            <div className="w-20 h-20 shrink-0 rounded-2xl bg-blue-50 text-blue-700 flex items-center justify-center text-2xl font-bold border border-blue-100">
+              {getInitials(user.name)}
             </div>
-          </div>
 
-          {/* User Info */}
-          <div className="text-center mt-3">
-            <h3 className="text-xl font-bold text-gray-900">{user?.name}</h3>
-            <p className="text-gray-500 text-sm">{user?.email}</p>
-            <span
-              className={`inline-block mt-2 px-3 py-1 text-xs font-medium rounded-full border ${
-                user?.role === "admin"
-                  ? "bg-red-50 text-red-700 border-red-200"
-                  : "bg-gray-50 text-gray-600 border-gray-200"
-              }`}
-            >
-              {user?.role?.charAt(0).toUpperCase() + user?.role?.slice(1)}
-            </span>
-          </div>
+            <div className="flex-1 min-w-0">
+              <h2 className="text-xl font-bold text-gray-950 truncate">
+                {user.name}
+              </h2>
 
-          {/* Member Since */}
-          <div className="flex justify-center mt-4">
-            <div className="flex items-center gap-2 text-sm text-gray-400 bg-gray-50 px-4 py-2 rounded-full">
-              <span>📅</span>
-              <span>
-                Member since{" "}
-                {new Date(user?.createdAt).toLocaleDateString("en-IN", {
-                  month: "long",
-                  year: "numeric",
-                })}
+              <p className="text-sm text-gray-500 truncate mt-1">
+                {user.email}
+              </p>
+
+              <span
+                className={`inline-flex items-center gap-1.5 mt-2 px-3 py-1 rounded-full text-xs font-semibold border ${
+                  user.role === "admin"
+                    ? "bg-blue-50 text-blue-700 border-blue-100"
+                    : "bg-gray-100 text-gray-700 border-gray-200"
+                }`}
+              >
+                <ShieldCheck size={14} />
+                {user.role === "admin"
+                  ? "Administrator"
+                  : "Customer Account"}
               </span>
             </div>
           </div>
+
+          {/* Account details */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-6">
+
+            <div className="flex items-center gap-3 p-4 bg-gray-50 rounded-xl border border-gray-100">
+              <div className="w-10 h-10 rounded-lg bg-white border border-gray-200 flex items-center justify-center">
+                <CalendarDays size={18} className="text-blue-600" />
+              </div>
+
+              <div>
+                <p className="text-xs text-gray-500">
+                  Member since
+                </p>
+
+                <p className="text-sm font-semibold text-gray-900">
+                  {memberSince}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3 p-4 bg-gray-50 rounded-xl border border-gray-100">
+              <div className="w-10 h-10 rounded-lg bg-white border border-gray-200 flex items-center justify-center">
+                <ShieldCheck size={18} className="text-blue-600" />
+              </div>
+
+              <div>
+                <p className="text-xs text-gray-500">
+                  Account status
+                </p>
+
+                <p className="text-sm font-semibold text-gray-900 flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-green-500" />
+                  Active
+                </p>
+              </div>
+            </div>
+
+          </div>
         </div>
       </div>
 
-      {/* Tabs */}
-      <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-        <div className="flex border-b border-gray-100">
+      {/* Settings layout */}
+      <div className="grid grid-cols-1 md:grid-cols-[230px_1fr] gap-5 items-start">
+
+        {/* Navigation */}
+        <div className="bg-white border border-gray-200 rounded-2xl p-2 shadow-sm">
+          <p className="px-3 pt-3 pb-2 text-[11px] font-bold uppercase tracking-wider text-gray-400">
+            Account preferences
+          </p>
+
           <button
             onClick={() => setActiveTab("profile")}
-            className={`flex-1 py-4 text-sm font-semibold transition relative ${
+            className={`w-full flex items-center gap-3 px-3 py-3 rounded-xl text-sm font-semibold transition ${
               activeTab === "profile"
-                ? "text-red-600"
-                : "text-gray-500 hover:text-gray-700"
+                ? "bg-blue-600 text-white shadow-sm"
+                : "text-gray-600 hover:bg-blue-50 hover:text-blue-600"
             }`}
           >
-            <span className="flex items-center justify-center gap-2">
-              <span>👤</span> Edit Profile
-            </span>
+            <UserRound size={18} />
+            Personal Information
+
             {activeTab === "profile" && (
-              <div className="absolute bottom-0 left-1/4 right-1/4 h-0.5 bg-red-600 rounded-full"></div>
+              <ChevronRight size={16} className="ml-auto" />
             )}
           </button>
+
           <button
             onClick={() => setActiveTab("password")}
-            className={`flex-1 py-4 text-sm font-semibold transition relative ${
+            className={`w-full flex items-center gap-3 px-3 py-3 rounded-xl text-sm font-semibold transition ${
               activeTab === "password"
-                ? "text-red-600"
-                : "text-gray-500 hover:text-gray-700"
+                ? "bg-blue-600 text-white shadow-sm"
+                : "text-gray-600 hover:bg-blue-50 hover:text-blue-600"
             }`}
           >
-            <span className="flex items-center justify-center gap-2">
-              <span>🔒</span> Change Password
-            </span>
+            <LockKeyhole size={18} />
+            Password & Security
+
             {activeTab === "password" && (
-              <div className="absolute bottom-0 left-1/4 right-1/4 h-0.5 bg-red-600 rounded-full"></div>
+              <ChevronRight size={16} className="ml-auto" />
             )}
           </button>
         </div>
 
-        {/* Tab Content */}
-        <div className="p-6">
+        {/* Main content */}
+        <div className="bg-white border border-gray-200 rounded-2xl shadow-sm overflow-hidden">
+
           {activeTab === "profile" ? (
-            <form onSubmit={handleProfileUpdate} className="space-y-5">
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">
-                  Full Name
-                </label>
-                <input
-                  type="text"
-                  value={profileForm.name}
-                  onChange={(e) =>
-                    setProfileForm({ ...profileForm, name: e.target.value })
-                  }
-                  className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-red-500 focus:border-red-500 outline-none text-sm transition"
-                  placeholder="Enter your name"
-                  required
-                />
+            <>
+              <div className="p-5 sm:p-6 border-b border-gray-100">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-blue-50 flex items-center justify-center">
+                    <Pencil size={18} className="text-blue-600" />
+                  </div>
+
+                  <div>
+                    <h3 className="font-bold text-gray-950">
+                      Personal Information
+                    </h3>
+
+                    <p className="text-xs text-gray-500 mt-0.5">
+                      Update your name and email address.
+                    </p>
+                  </div>
+                </div>
               </div>
 
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">
-                  Email Address
-                </label>
-                <input
-                  type="email"
-                  value={profileForm.email}
-                  onChange={(e) =>
-                    setProfileForm({ ...profileForm, email: e.target.value })
-                  }
-                  className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-red-500 focus:border-red-500 outline-none text-sm transition"
-                  placeholder="Enter your email"
-                  required
-                />
-              </div>
-
-              <div className="bg-gray-50 rounded-xl p-4 flex items-center gap-3">
-                <span className="text-lg">ℹ️</span>
-                <p className="text-xs text-gray-500">
-                  Role cannot be changed. Contact super admin if you need role modification.
-                </p>
-              </div>
-
-              <button
-                type="submit"
-                disabled={profileLoading}
-                className="w-full py-3 bg-red-600 hover:bg-red-700 disabled:bg-red-300 text-white rounded-xl font-semibold transition shadow-lg shadow-red-600/20"
+              <form
+                onSubmit={handleProfileUpdate}
+                className="p-5 sm:p-6 space-y-5"
               >
-                {profileLoading ? "Saving..." : "Save Changes"}
-              </button>
-            </form>
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">
+                    Full Name
+                  </label>
+
+                  <div className="relative">
+                    <UserRound
+                      size={17}
+                      className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"
+                    />
+
+                    <input
+                      type="text"
+                      value={profileForm.name}
+                      onChange={(e) =>
+                        setProfileForm({
+                          ...profileForm,
+                          name: e.target.value,
+                        })
+                      }
+                      className={`${inputClass} pl-10`}
+                      placeholder="Enter your full name"
+                      required
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">
+                    Email Address
+                  </label>
+
+                  <div className="relative">
+                    <Mail
+                      size={17}
+                      className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"
+                    />
+
+                    <input
+                      type="email"
+                      value={profileForm.email}
+                      onChange={(e) =>
+                        setProfileForm({
+                          ...profileForm,
+                          email: e.target.value,
+                        })
+                      }
+                      className={`${inputClass} pl-10`}
+                      placeholder="Enter your email address"
+                      required
+                    />
+                  </div>
+                </div>
+
+                <div className="flex items-start gap-3 p-4 bg-gray-50 border border-gray-100 rounded-xl">
+                  <ShieldCheck
+                    size={18}
+                    className="text-blue-600 shrink-0 mt-0.5"
+                  />
+
+                  <div>
+                    <p className="text-sm font-semibold text-gray-800">
+                      Account role protection
+                    </p>
+
+                    <p className="text-xs text-gray-500 mt-1 leading-relaxed">
+                      Your account role cannot be changed from this page.
+                      Contact an administrator if you need assistance.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex justify-end pt-1">
+                  <button
+                    type="submit"
+                    disabled={profileLoading}
+                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-sm font-semibold transition shadow-sm shadow-blue-600/20"
+                  >
+                    {profileLoading ? (
+                      <>
+                        <span className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />
+                        Saving...
+                      </>
+                    ) : (
+                      <>
+                        <Save size={16} />
+                        Save Changes
+                      </>
+                    )}
+                  </button>
+                </div>
+              </form>
+            </>
           ) : (
-            <form onSubmit={handlePasswordChange} className="space-y-5">
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">
-                  Current Password
-                </label>
-                <input
-                  type="password"
-                  value={passwordForm.currentPassword}
-                  onChange={(e) =>
-                    setPasswordForm({
-                      ...passwordForm,
-                      currentPassword: e.target.value,
-                    })
-                  }
-                  className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-red-500 focus:border-red-500 outline-none text-sm transition"
-                  placeholder="Enter current password"
-                  required
-                />
+            <>
+              <div className="p-5 sm:p-6 border-b border-gray-100">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-blue-50 flex items-center justify-center">
+                    <LockKeyhole size={18} className="text-blue-600" />
+                  </div>
+
+                  <div>
+                    <h3 className="font-bold text-gray-950">
+                      Password & Security
+                    </h3>
+
+                    <p className="text-xs text-gray-500 mt-0.5">
+                      Keep your account secure.
+                    </p>
+                  </div>
+                </div>
               </div>
 
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">
-                  New Password
-                </label>
-                <input
-                  type="password"
-                  value={passwordForm.newPassword}
-                  onChange={(e) =>
-                    setPasswordForm({
-                      ...passwordForm,
-                      newPassword: e.target.value,
-                    })
-                  }
-                  className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-red-500 focus:border-red-500 outline-none text-sm transition"
-                  placeholder="Min. 6 characters"
-                  required
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">
-                  Confirm New Password
-                </label>
-                <input
-                  type="password"
-                  value={passwordForm.confirmPassword}
-                  onChange={(e) =>
-                    setPasswordForm({
-                      ...passwordForm,
-                      confirmPassword: e.target.value,
-                    })
-                  }
-                  className={`w-full px-4 py-3 border rounded-xl focus:ring-2 focus:ring-red-500 outline-none text-sm transition ${
-                    passwordForm.confirmPassword &&
-                    passwordForm.newPassword !== passwordForm.confirmPassword
-                      ? "border-red-300 bg-red-50 focus:border-red-500"
-                      : "border-gray-200 focus:border-red-500"
-                  }`}
-                  placeholder="Re-enter new password"
-                  required
-                />
-                {passwordForm.confirmPassword &&
-                  passwordForm.newPassword !== passwordForm.confirmPassword && (
-                    <p className="text-red-500 text-xs mt-1">Passwords do not match</p>
-                  )}
-              </div>
-
-              <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 flex items-center gap-3">
-                <span className="text-lg">⚠️</span>
-                <p className="text-xs text-amber-700">
-                  After changing password, you'll need to login again with your new password.
-                </p>
-              </div>
-
-              <button
-                type="submit"
-                disabled={passwordLoading}
-                className="w-full py-3 bg-red-600 hover:bg-red-700 disabled:bg-red-300 text-white rounded-xl font-semibold transition shadow-lg shadow-red-600/20"
+              <form
+                onSubmit={handlePasswordChange}
+                className="p-5 sm:p-6 space-y-5"
               >
-                {passwordLoading ? "Changing..." : "Change Password"}
-              </button>
-            </form>
+                {[
+                  {
+                    key: "currentPassword",
+                    label: "Current Password",
+                    placeholder: "Enter your current password",
+                    visibleKey: "current",
+                  },
+                  {
+                    key: "newPassword",
+                    label: "New Password",
+                    placeholder: "At least 6 characters",
+                    visibleKey: "new",
+                  },
+                  {
+                    key: "confirmPassword",
+                    label: "Confirm New Password",
+                    placeholder: "Re-enter your new password",
+                    visibleKey: "confirm",
+                  },
+                ].map((field) => (
+                  <div key={field.key}>
+                    <label className="block text-sm font-semibold text-gray-700 mb-2">
+                      {field.label}
+                    </label>
+
+                    <div className="relative">
+                      <LockKeyhole
+                        size={17}
+                        className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"
+                      />
+
+                      <input
+                        type={
+                          showPasswords[field.visibleKey]
+                            ? "text"
+                            : "password"
+                        }
+                        value={passwordForm[field.key]}
+                        onChange={(e) =>
+                          setPasswordForm({
+                            ...passwordForm,
+                            [field.key]: e.target.value,
+                          })
+                        }
+                        className={`${inputClass} pl-10 pr-12 ${
+                          field.key === "confirmPassword" && !passwordsMatch
+                            ? "border-red-300 focus:border-red-500"
+                            : ""
+                        }`}
+                        placeholder={field.placeholder}
+                        required
+                      />
+
+                      <button
+                        type="button"
+                        onClick={() => togglePassword(field.visibleKey)}
+                        className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-blue-600 transition"
+                        aria-label={
+                          showPasswords[field.visibleKey]
+                            ? "Hide password"
+                            : "Show password"
+                        }
+                      >
+                        {showPasswords[field.visibleKey] ? (
+                          <EyeOff size={17} />
+                        ) : (
+                          <Eye size={17} />
+                        )}
+                      </button>
+                    </div>
+
+                    {field.key === "confirmPassword" &&
+                      !passwordsMatch && (
+                        <p className="text-xs text-red-600 mt-2">
+                          Passwords do not match.
+                        </p>
+                      )}
+                  </div>
+                ))}
+
+                <div className="flex items-start gap-3 p-4 bg-gray-50 border border-gray-100 rounded-xl">
+                  <AlertCircle
+                    size={18}
+                    className="text-blue-600 shrink-0 mt-0.5"
+                  />
+
+                  <div>
+                    <p className="text-sm font-semibold text-gray-800">
+                      Password security
+                    </p>
+
+                    <p className="text-xs text-gray-500 mt-1 leading-relaxed">
+                      Use a strong password that you do not use on other
+                      websites. You may need to log in again if your server
+                      invalidates existing sessions.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex justify-end pt-1">
+                  <button
+                    type="submit"
+                    disabled={passwordLoading || !passwordsMatch}
+                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-sm font-semibold transition shadow-sm shadow-blue-600/20"
+                  >
+                    {passwordLoading ? (
+                      <>
+                        <span className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />
+                        Updating...
+                      </>
+                    ) : (
+                      <>
+                        <LockKeyhole size={16} />
+                        Update Password
+                      </>
+                    )}
+                  </button>
+                </div>
+              </form>
+            </>
           )}
         </div>
+      </div>
+
+      {/* Footer */}
+      <div className="flex items-center gap-2 text-xs text-gray-400 px-1">
+        <CheckCircle2 size={15} className="text-green-600" />
+        Your account information is managed securely.
       </div>
     </div>
   );

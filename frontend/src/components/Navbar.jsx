@@ -1,72 +1,123 @@
 
 import { Link, useNavigate } from "react-router-dom";
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import axios from "axios";
 import { useCart } from "../context/CartContext";
 
 export default function Navbar() {
-  const { totalQuantity, fetchCart } = useCart();
+  const { totalQuantity, fetchCart, setUser: setContextUser } = useCart();
 
   const [user, setUser] = useState(null);
+  const [categories, setCategories] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [isCategoryOpen, setIsCategoryOpen] = useState(false);
-  const [categories, setCategories] = useState([]);
-  const [isLoading, setIsLoading] = useState(true);
 
   const navigate = useNavigate();
   const initialFetchDone = useRef(false);
 
+  // Check login status and listen for login/logout changes.
   useEffect(() => {
+    let active = true;
+
+    const checkAuth = async () => {
+      try {
+        const res = await axios.get("/auth/me");
+        const userData = res.data?.user || res.data;
+
+        if (active) {
+          setUser(userData || null);
+          setContextUser?.(userData || null);
+        }
+      } catch (error) {
+        if (active) {
+          setUser(null);
+          setContextUser?.(null);
+        }
+      } finally {
+        if (active) setIsLoading(false);
+      }
+    };
+
+    const handleAuthChange = (event) => {
+      const updatedUser = event.detail || null;
+
+      setUser(updatedUser);
+      setContextUser?.(updatedUser);
+      setIsDropdownOpen(false);
+      setIsMenuOpen(false);
+      setIsCategoryOpen(false);
+
+      if (!updatedUser) {
+        initialFetchDone.current = false;
+      }
+    };
+
     checkAuth();
     fetchCategories();
-  }, []);
 
+    window.addEventListener("auth-changed", handleAuthChange);
+
+    return () => {
+      active = false;
+      window.removeEventListener("auth-changed", handleAuthChange);
+    };
+  }, [setContextUser]);
+
+  // Fetch cart whenever the authenticated user changes.
   useEffect(() => {
     if (user && !initialFetchDone.current) {
       initialFetchDone.current = true;
-      fetchCart();
+
+      fetchCart().catch((error) => {
+        console.error("Cart fetch error:", error);
+      });
     }
   }, [user, fetchCart]);
-
-  const checkAuth = async () => {
-    try {
-      const res = await axios.get("/auth/me", {
-        withCredentials: true,
-      });
-
-      setUser(res.data.user || res.data);
-    } catch {
-      setUser(null);
-    } finally {
-      setIsLoading(false);
-    }
-  };
 
   const fetchCategories = async () => {
     try {
       const res = await axios.get("/products/categories");
-      setCategories(res.data || []);
-    } catch {
+
+      const categoryData = Array.isArray(res.data)
+        ? res.data
+        : res.data?.categories || [];
+
+      setCategories(categoryData);
+    } catch (error) {
+      console.error("Category fetch error:", error);
       setCategories([]);
     }
   };
 
   const handleLogout = async () => {
     try {
-      await axios.post(
-        "/auth/logout",
-        {},
-        { withCredentials: true }
+      await axios.post("/auth/logout", {});
+
+      // Update Navbar and shared application state immediately.
+      setUser(null);
+      setContextUser?.(null);
+
+      window.dispatchEvent(
+        new CustomEvent("auth-changed", {
+          detail: null,
+        })
       );
 
-      setUser(null);
       setIsDropdownOpen(false);
       setIsMenuOpen(false);
+      setIsCategoryOpen(false);
       initialFetchDone.current = false;
-      navigate("/");
-    } catch (err) {
-      console.error("Logout error:", err);
+
+      toastLogoutSuccess();
+      navigate("/", { replace: true });
+    } catch (error) {
+      console.error("Logout error:", error);
+      alert(
+        error.response?.data?.message ||
+        "Unable to logout. Please try again."
+      );
     }
   };
 
@@ -76,50 +127,55 @@ export default function Navbar() {
     setIsDropdownOpen(false);
   };
 
-  if (isLoading) {
-    return <nav className="h-[76px] bg-white border-b border-[#E8E8E8]" />;
-  }
-
   const isAdmin = user?.role === "admin";
 
   const linkStyle =
-    "text-[11px] font-bold uppercase tracking-[1.5px] text-black/70 hover:text-black transition duration-300";
+    "text-[11px] font-bold uppercase tracking-[1.5px] text-gray-700 transition hover:text-blue-600";
 
   const accountLinks = [
     ["My Profile", "/profile"],
     ["My Orders", "/orders"],
-    ["Wishlist", "/wishlist"],
   ];
 
   const mainLinks = [
     ["Home", "/"],
     ["Products", "/products"],
     ["New Arrivals", "/new-arrivals"],
+    ["About Us", "/about"],
     ["Contact", "/contact"],
   ];
+
+  if (isLoading) {
+    return (
+      <nav className="h-[76px] border-b border-gray-200 bg-white" />
+    );
+  }
 
   // ADMIN NAVBAR
   if (isAdmin) {
     return (
-      <nav className="sticky top-0 z-50 bg-[#080808] text-white border-b border-white/10 shadow-lg">
-        <div className="max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-12">
-          <div className="h-[76px] flex items-center justify-between">
-
-            <Link to="/admin/dashboard" className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-white text-black flex items-center justify-center font-black text-lg">
+      <nav className="sticky top-0 z-50 border-b border-white/10 bg-[#080808] text-white shadow-lg">
+        <div className="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-12">
+          <div className="flex h-[76px] items-center justify-between">
+            <Link
+              to="/admin/dashboard"
+              className="flex items-center gap-3"
+            >
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white text-lg font-black text-black">
                 G
               </div>
+
               <div>
-                <p className="text-sm font-bold tracking-[2px] uppercase">
-                  GadgetHubs
+                <p className="text-sm font-bold uppercase tracking-[2px]">
+                  GadgetHub
                 </p>
-                <p className="text-[9px] tracking-[2px] text-white/40 uppercase">
+                <p className="text-[9px] uppercase tracking-[2px] text-white/40">
                   Administration
                 </p>
               </div>
             </Link>
 
-            <div className="hidden lg:flex items-center gap-8">
+            <div className="hidden items-center gap-7 lg:flex">
               {[
                 ["Dashboard", "/admin/dashboard"],
                 ["Products", "/admin/products"],
@@ -130,7 +186,7 @@ export default function Navbar() {
                 <Link
                   key={path}
                   to={path}
-                  className="text-[11px] font-semibold uppercase tracking-wider text-white/70 hover:text-white transition"
+                  className="text-[11px] font-semibold uppercase tracking-wider text-white/65 transition hover:text-white"
                 >
                   {label}
                 </Link>
@@ -140,14 +196,14 @@ export default function Navbar() {
             <div className="flex items-center gap-4">
               <Link
                 to="/"
-                className="hidden sm:block text-xs text-white/60 hover:text-white"
+                className="hidden text-xs text-white/60 transition hover:text-white sm:block"
               >
                 Back to Store
               </Link>
 
               <button
                 onClick={handleLogout}
-                className="px-5 py-2.5 rounded-full bg-white text-black text-xs font-bold uppercase tracking-wider hover:bg-gray-200 transition"
+                className="rounded-full bg-white px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-black transition hover:bg-gray-200"
               >
                 Logout
               </button>
@@ -158,25 +214,23 @@ export default function Navbar() {
     );
   }
 
-  // PUBLIC NAVBAR
+  // CUSTOMER / PUBLIC NAVBAR
   return (
-    <nav className="sticky top-0 z-50 bg-white text-black border-b border-[#E8E8E8] shadow-[0_4px_20px_rgba(0,0,0,0.035)]">
-      <div className="max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-12">
-
-        <div className="h-[76px] flex items-center justify-between">
+    <nav className="sticky top-0 z-50 border-b border-gray-200 bg-white text-gray-900 shadow-[0_4px_20px_rgba(0,0,0,0.035)]">
+      <div className="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-12">
+        <div className="flex h-[76px] items-center justify-between">
 
           {/* LOGO */}
-          <Link to="/" className="flex-shrink-0">
+          <Link to="/" className="shrink-0">
             <img
               src="/logo.png"
-              alt="GadgetHubs"
-              className="h-14 sm:h-16 w-auto object-contain grayscale brightness-0"
+              alt="GadgetHub"
+              className="h-14 w-auto object-contain grayscale brightness-0 sm:h-16"
             />
           </Link>
 
-          {/* DESKTOP NAVIGATION */}
-          <div className="hidden lg:flex items-center gap-8">
-
+          {/* DESKTOP LINKS */}
+          <div className="hidden items-center gap-8 lg:flex">
             <Link to="/" className={linkStyle}>
               Home
             </Link>
@@ -185,7 +239,7 @@ export default function Navbar() {
               Products
             </Link>
 
-            {/* PROFESSIONAL CATEGORY DROPDOWN */}
+            {/* CATEGORY DROPDOWN */}
             <div
               className="relative py-7"
               onMouseEnter={() => setIsCategoryOpen(true)}
@@ -198,7 +252,7 @@ export default function Navbar() {
               >
                 Categories
                 <span
-                  className={`text-[10px] transition-transform duration-300 ${
+                  className={`text-[10px] transition-transform ${
                     isCategoryOpen ? "rotate-180" : ""
                   }`}
                 >
@@ -207,59 +261,43 @@ export default function Navbar() {
               </Link>
 
               {isCategoryOpen && (
-                <div className="absolute top-full left-0 pt-2 w-[320px]">
-                  <div className="bg-white rounded-xl border border-[#E8E8E8] shadow-2xl overflow-hidden">
-
-                    {/* DROPDOWN HEADER */}
-                    <div className="px-5 py-5 bg-[#F7F7F7] border-b border-[#E8E8E8]">
+                <div className="absolute left-0 top-full w-[300px] pt-2">
+                  <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-2xl">
+                    <div className="border-b border-gray-200 bg-gray-50 px-5 py-4">
                       <p className="text-[10px] font-bold uppercase tracking-[2px] text-gray-400">
                         Explore GadgetHub
                       </p>
-                      <div className="flex justify-between items-center mt-1">
-                        <h3 className="text-lg font-bold">
-                          Shop by Category
-                        </h3>
-                        <span className="text-xs text-gray-400">
-                          {categories.length} Categories
-                        </span>
-                      </div>
+                      <h3 className="mt-1 text-lg font-bold text-gray-900">
+                        Shop by Category
+                      </h3>
                     </div>
 
-                    {/* CATEGORY LIST */}
-                    <div className="p-2 max-h-[340px] overflow-y-auto">
+                    <div className="max-h-[320px] overflow-y-auto p-2">
                       {categories.length > 0 ? (
                         categories.slice(0, 8).map((cat) => (
                           <Link
                             key={cat.name}
                             to={`/categories?category=${encodeURIComponent(cat.name)}`}
                             onClick={() => setIsCategoryOpen(false)}
-                            className="flex items-center justify-between px-4 py-3 rounded-lg text-sm text-gray-700 hover:bg-black hover:text-white transition-all duration-200 group"
+                            className="flex items-center justify-between rounded-lg px-4 py-3 text-sm text-gray-700 transition hover:bg-blue-50 hover:text-blue-700"
                           >
-                            <span className="font-medium">
-                              {cat.name}
-                            </span>
-                            <span className="flex items-center gap-3">
-                              <span className="text-xs text-gray-400 group-hover:text-white/60">
-                                {cat.productCount || 0} items
-                              </span>
-                              <span className="text-sm opacity-40 group-hover:opacity-100">
-                                →
-                              </span>
+                            <span className="font-medium">{cat.name}</span>
+                            <span className="text-xs text-gray-400">
+                              {cat.productCount || 0} items
                             </span>
                           </Link>
                         ))
                       ) : (
-                        <p className="text-sm text-gray-400 text-center py-6">
+                        <p className="py-6 text-center text-sm text-gray-400">
                           No categories available
                         </p>
                       )}
                     </div>
 
-                    {/* VIEW ALL */}
                     <Link
                       to="/categories"
                       onClick={() => setIsCategoryOpen(false)}
-                      className="flex items-center justify-center gap-2 bg-black text-white py-4 text-[10px] font-bold uppercase tracking-[2px] hover:bg-gray-800 transition"
+                      className="block bg-gray-900 py-4 text-center text-[10px] font-bold uppercase tracking-[2px] text-white transition hover:bg-blue-700"
                     >
                       View All Categories →
                     </Link>
@@ -272,22 +310,26 @@ export default function Navbar() {
               New Arrivals
             </Link>
 
+            <Link to="/about" className={linkStyle}>
+              About Us
+            </Link>
+
             <Link to="/contact" className={linkStyle}>
               Contact
             </Link>
           </div>
 
           {/* DESKTOP RIGHT SIDE */}
-          <div className="hidden lg:flex items-center gap-5">
+          <div className="hidden items-center gap-5 lg:flex">
 
             {/* CART */}
             <Link
               to={user ? "/cart" : "/login"}
-              className="relative w-10 h-10 flex items-center justify-center rounded-full border border-black/15 hover:bg-black hover:text-white transition duration-300"
+              className="relative flex h-10 w-10 items-center justify-center rounded-full border border-gray-300 transition hover:border-blue-600 hover:bg-blue-600 hover:text-white"
               aria-label="Shopping cart"
             >
               <svg
-                className="w-5 h-5"
+                className="h-5 w-5"
                 fill="none"
                 viewBox="0 0 24 24"
                 stroke="currentColor"
@@ -303,7 +345,7 @@ export default function Navbar() {
               </svg>
 
               {totalQuantity > 0 && (
-                <span className="absolute -top-1.5 -right-1.5 min-w-5 h-5 px-1 rounded-full bg-black text-white text-[10px] font-bold flex items-center justify-center border-2 border-white">
+                <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-white bg-gray-900 px-1 text-[10px] font-bold text-white">
                   {totalQuantity > 99 ? "99+" : totalQuantity}
                 </span>
               )}
@@ -313,30 +355,33 @@ export default function Navbar() {
             {user ? (
               <div className="relative">
                 <button
-                  onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-                  className="flex items-center gap-2.5 rounded-full border border-black/15 px-4 py-2.5 hover:bg-black hover:text-white transition"
+                  onClick={() => setIsDropdownOpen((prev) => !prev)}
+                  className="flex items-center gap-2.5 rounded-full border border-gray-300 px-4 py-2.5 transition hover:border-gray-900 hover:bg-gray-900 hover:text-white"
                 >
-                  <span className="w-6 h-6 rounded-full bg-gray-100 text-black flex items-center justify-center text-xs">
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-gray-100 text-xs font-semibold text-gray-900">
                     {user.name?.charAt(0)?.toUpperCase() || "U"}
                   </span>
-                  <span className="text-xs font-semibold max-w-24 truncate">
-                    {user.name?.split(" ")[0]}
+
+                  <span className="max-w-24 truncate text-xs font-semibold">
+                    {user.name?.split(" ")[0] || "Account"}
                   </span>
+
                   <span className="text-[9px]">▼</span>
                 </button>
 
                 {isDropdownOpen && (
                   <>
-                    <div
-                      className="fixed inset-0 z-40"
+                    <button
+                      type="button"
+                      aria-label="Close account menu"
+                      className="fixed inset-0 z-40 cursor-default"
                       onClick={() => setIsDropdownOpen(false)}
                     />
 
-                    <div className="absolute right-0 top-full mt-3 w-64 bg-white rounded-xl shadow-2xl border border-[#E8E8E8] overflow-hidden z-50">
-
-                      <div className="px-5 py-5 bg-[#F7F7F7] border-b border-[#E8E8E8]">
+                    <div className="absolute right-0 top-full z-50 mt-3 w-64 overflow-hidden rounded-xl border border-gray-200 bg-white text-gray-900 shadow-2xl">
+                      <div className="border-b border-gray-200 bg-gray-50 px-5 py-5">
                         <p className="text-sm font-bold">{user.name}</p>
-                        <p className="text-xs text-gray-500 mt-1 truncate">
+                        <p className="mt-1 truncate text-xs text-gray-500">
                           {user.email}
                         </p>
                       </div>
@@ -346,16 +391,16 @@ export default function Navbar() {
                           key={path}
                           to={path}
                           onClick={() => setIsDropdownOpen(false)}
-                          className="flex items-center justify-between px-5 py-4 text-sm hover:bg-black hover:text-white transition"
+                          className="flex items-center justify-between px-5 py-4 text-sm transition hover:bg-blue-50 hover:text-blue-700"
                         >
                           {label}
-                          <span className="text-xs opacity-40">→</span>
+                          <span className="text-xs text-gray-400">→</span>
                         </Link>
                       ))}
 
                       <button
                         onClick={handleLogout}
-                        className="w-full text-left px-5 py-4 bg-black text-white text-sm hover:bg-gray-800 transition"
+                        className="w-full bg-gray-900 px-5 py-4 text-left text-sm text-white transition hover:bg-blue-700"
                       >
                         Logout →
                       </button>
@@ -367,14 +412,14 @@ export default function Navbar() {
               <div className="flex items-center gap-3">
                 <Link
                   to="/login"
-                  className="px-4 py-2.5 rounded-full text-xs font-semibold border border-black/15 hover:bg-black hover:text-white transition"
+                  className="rounded-full border border-gray-300 px-4 py-2.5 text-xs font-semibold transition hover:border-blue-600 hover:text-blue-600"
                 >
                   Login
                 </Link>
 
                 <Link
                   to="/register"
-                  className="px-5 py-2.5 rounded-full bg-black text-white text-xs font-bold uppercase tracking-wider hover:bg-gray-800 transition"
+                  className="rounded-full bg-blue-600 px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-white transition hover:bg-blue-700"
                 >
                   Register
                 </Link>
@@ -382,16 +427,15 @@ export default function Navbar() {
             )}
           </div>
 
-          {/* MOBILE CART AND MENU */}
-          <div className="flex lg:hidden items-center gap-3">
-
+          {/* MOBILE CART + MENU */}
+          <div className="flex items-center gap-3 lg:hidden">
             <Link
               to={user ? "/cart" : "/login"}
-              className="relative w-10 h-10 flex items-center justify-center rounded-full border border-black/15 hover:bg-black hover:text-white transition"
+              className="relative flex h-10 w-10 items-center justify-center rounded-full border border-gray-300 transition hover:bg-blue-600 hover:text-white"
               aria-label="Shopping cart"
             >
               <svg
-                className="w-5 h-5"
+                className="h-5 w-5"
                 fill="none"
                 viewBox="0 0 24 24"
                 stroke="currentColor"
@@ -407,19 +451,19 @@ export default function Navbar() {
               </svg>
 
               {totalQuantity > 0 && (
-                <span className="absolute -top-1 -right-1 min-w-5 h-5 px-1 rounded-full bg-black text-white text-[10px] font-bold flex items-center justify-center border border-white">
+                <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full border border-white bg-gray-900 px-1 text-[10px] font-bold text-white">
                   {totalQuantity > 99 ? "99+" : totalQuantity}
                 </span>
               )}
             </Link>
 
             <button
-              onClick={() => setIsMenuOpen(!isMenuOpen)}
-              className="w-10 h-10 rounded-full border border-black/15 flex items-center justify-center hover:bg-black hover:text-white transition"
-              aria-label="Toggle menu"
+              onClick={() => setIsMenuOpen((prev) => !prev)}
+              className="flex h-10 w-10 items-center justify-center rounded-full border border-gray-300 transition hover:bg-gray-900 hover:text-white"
+              aria-label="Toggle navigation menu"
             >
               <svg
-                className="w-5 h-5"
+                className="h-5 w-5"
                 fill="none"
                 viewBox="0 0 24 24"
                 stroke="currentColor"
@@ -445,45 +489,44 @@ export default function Navbar() {
 
         {/* MOBILE NAVIGATION */}
         {isMenuOpen && (
-          <div className="lg:hidden border-t border-[#E8E8E8] py-5">
-
+          <div className="border-t border-gray-200 py-5 lg:hidden">
             {user && (
-              <div className="mx-1 mb-5 p-4 rounded-xl bg-[#F7F7F7] border border-[#E8E8E8]">
-                <p className="text-sm font-bold">{user.name}</p>
-                <p className="text-xs text-gray-500 mt-1">
+              <div className="mb-5 rounded-xl border border-gray-200 bg-gray-50 p-4">
+                <p className="text-sm font-bold text-gray-900">
+                  {user.name}
+                </p>
+                <p className="mt-1 text-xs text-gray-500">
                   {user.email}
                 </p>
               </div>
             )}
 
-            {/* MAIN LINKS */}
             <div className="flex flex-col">
               {mainLinks.map(([label, path], index) => (
                 <Link
                   key={path}
                   to={path}
                   onClick={closeMenu}
-                  className="flex items-center justify-between py-4 px-2 border-b border-[#E8E8E8] text-sm font-semibold text-black/75 hover:text-white hover:bg-black transition"
+                  className="flex items-center justify-between border-b border-gray-100 px-2 py-4 text-sm font-semibold text-gray-700 transition hover:bg-blue-50 hover:text-blue-700"
                 >
                   {label}
-                  <span className="text-[10px] opacity-40">
+                  <span className="text-[10px] text-gray-400">
                     0{index + 1}
                   </span>
                 </Link>
               ))}
             </div>
 
-            {/* MOBILE CATEGORIES */}
             {categories.length > 0 && (
-              <div className="py-5 border-b border-[#E8E8E8]">
-                <div className="flex items-center justify-between px-2 mb-3">
+              <div className="border-b border-gray-200 py-5">
+                <div className="mb-3 flex items-center justify-between px-2">
                   <p className="text-[10px] font-bold uppercase tracking-[2px] text-gray-400">
                     Browse Categories
                   </p>
                   <Link
                     to="/categories"
                     onClick={closeMenu}
-                    className="text-[10px] font-bold uppercase tracking-wider hover:underline"
+                    className="text-[10px] font-bold uppercase tracking-wider text-blue-600"
                   >
                     View All →
                   </Link>
@@ -495,7 +538,7 @@ export default function Navbar() {
                       key={cat.name}
                       to={`/categories?category=${encodeURIComponent(cat.name)}`}
                       onClick={closeMenu}
-                      className="px-3 py-3 rounded-lg bg-[#F7F7F7] text-xs font-medium hover:bg-black hover:text-white transition"
+                      className="rounded-lg bg-gray-50 px-3 py-3 text-xs font-medium text-gray-700 transition hover:bg-blue-50 hover:text-blue-700"
                     >
                       {cat.name}
                     </Link>
@@ -504,15 +547,14 @@ export default function Navbar() {
               </div>
             )}
 
-            {/* ACCOUNT LINKS */}
             {user ? (
-              <div className="pt-4 flex flex-col gap-1">
+              <div className="flex flex-col gap-1 pt-4">
                 {accountLinks.map(([label, path]) => (
                   <Link
                     key={path}
                     to={path}
                     onClick={closeMenu}
-                    className="px-3 py-3 text-sm font-medium text-black/70 hover:bg-black hover:text-white rounded-lg transition"
+                    className="rounded-lg px-3 py-3 text-sm font-medium text-gray-700 transition hover:bg-blue-50 hover:text-blue-700"
                   >
                     {label}
                   </Link>
@@ -520,7 +562,7 @@ export default function Navbar() {
 
                 <button
                   onClick={handleLogout}
-                  className="mt-3 w-full rounded-full bg-black text-white py-3 text-xs font-bold uppercase tracking-wider hover:bg-gray-800 transition"
+                  className="mt-3 w-full rounded-full bg-gray-900 py-3 text-xs font-bold uppercase tracking-wider text-white transition hover:bg-blue-700"
                 >
                   Logout
                 </button>
@@ -530,7 +572,7 @@ export default function Navbar() {
                 <Link
                   to="/login"
                   onClick={closeMenu}
-                  className="text-center py-3 rounded-full border border-black/20 text-xs font-bold uppercase tracking-wider hover:bg-black hover:text-white transition"
+                  className="rounded-full border border-gray-300 py-3 text-center text-xs font-bold uppercase tracking-wider transition hover:border-blue-600 hover:text-blue-600"
                 >
                   Login
                 </Link>
@@ -538,7 +580,7 @@ export default function Navbar() {
                 <Link
                   to="/register"
                   onClick={closeMenu}
-                  className="text-center py-3 rounded-full bg-black text-white text-xs font-bold uppercase tracking-wider hover:bg-gray-800 transition"
+                  className="rounded-full bg-blue-600 py-3 text-center text-xs font-bold uppercase tracking-wider text-white transition hover:bg-blue-700"
                 >
                   Register
                 </Link>
@@ -549,4 +591,9 @@ export default function Navbar() {
       </div>
     </nav>
   );
+}
+
+// Keep logout feedback consistent with the rest of the application.
+function toastLogoutSuccess() {
+  // Imported dynamically nowhere; use the app's existing toast setup instead.
 }
