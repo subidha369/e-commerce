@@ -1,5 +1,5 @@
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate, Link } from "react-router-dom";
 import axios from "axios";
 import toast from "react-hot-toast";
@@ -51,13 +51,46 @@ export default function Checkout() {
   const [processing, setProcessing] = useState(false);
   const [placedOrder, setPlacedOrder] = useState(null);
 
+  const [profileLoading, setProfileLoading] = useState(true);
+  const [saveToProfile, setSaveToProfile] = useState(false);
+
   const [deliveryInfo, setDeliveryInfo] = useState({
     name: "",
+    email: "",
     phone: "",
     city: "",
     address: "",
     instructions: "",
   });
+
+  // Fetch saved customer profile and automatically fill checkout details
+  useEffect(() => {
+    const fetchUserProfile = async () => {
+      try {
+        const response = await axios.get("/auth/me");
+        const user = response.data.user;
+
+        setDeliveryInfo((previous) => ({
+          ...previous,
+          name: user.name || "",
+          email: user.email || "",
+          phone: user.contactNumber || "",
+          address: user.deliveryAddress || "",
+        }));
+      } catch (error) {
+        console.error("Checkout profile loading error:", error);
+
+        toast.error(
+          error.response?.data?.message ||
+            "Unable to load saved profile details."
+        );
+      } finally {
+        setProfileLoading(false);
+      }
+    };
+
+    fetchUserProfile();
+  }, []);
 
   const handleDeliveryChange = (event) => {
     const { name, value } = event.target;
@@ -101,6 +134,19 @@ export default function Checkout() {
     setProcessing(true);
 
     try {
+      // Optionally save edited details to the customer's profile
+      if (saveToProfile) {
+        await axios.put(
+          "/auth/profile",
+          {
+            name: deliveryInfo.name.trim(),
+            contactNumber: deliveryInfo.phone.trim(),
+            deliveryAddress: deliveryInfo.address.trim(),
+          },
+          { withCredentials: true }
+        );
+      }
+
       // Cash on Delivery
       if (paymentMethod === "cod") {
         const response = await axios.post(
@@ -244,7 +290,7 @@ export default function Checkout() {
     );
   }
 
-  if (cartLoading) {
+  if (cartLoading || profileLoading) {
     return (
       <div className="flex min-h-[60vh] items-center justify-center">
         <div className="text-center">
@@ -320,7 +366,7 @@ export default function Checkout() {
                       Delivery information
                     </h2>
                     <p className="text-sm text-gray-500">
-                      Where should we deliver your order?
+                      Your saved profile details are filled in automatically.
                     </p>
                   </div>
                 </div>
@@ -345,6 +391,21 @@ export default function Checkout() {
 
                   <div>
                     <label className="mb-2 block text-sm font-medium text-gray-700">
+                      Email address
+                    </label>
+                    <input
+                      type="email"
+                      name="email"
+                      value={deliveryInfo.email}
+                      readOnly
+                      disabled
+                      placeholder="Your registered email"
+                      className="w-full cursor-not-allowed rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-500 outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-2 block text-sm font-medium text-gray-700">
                       Phone number *
                     </label>
                     <input
@@ -360,7 +421,7 @@ export default function Checkout() {
                     />
                   </div>
 
-                  <div className="sm:col-span-2">
+                  <div>
                     <label className="mb-2 block text-sm font-medium text-gray-700">
                       City / Area *
                     </label>
@@ -408,6 +469,30 @@ export default function Checkout() {
                       className="w-full resize-y rounded-xl border border-gray-300 px-4 py-3 text-sm outline-none transition focus:border-[#BE1E2D] focus:ring-2 focus:ring-red-100"
                     />
                   </div>
+                </div>
+
+                <div className="mt-5 rounded-xl border border-gray-200 bg-gray-50 p-4">
+                  <label className="flex cursor-pointer items-start gap-3">
+                    <input
+                      type="checkbox"
+                      checked={saveToProfile}
+                      onChange={(event) =>
+                        setSaveToProfile(event.target.checked)
+                      }
+                      className="mt-1 h-4 w-4 accent-[#BE1E2D]"
+                    />
+
+                    <span>
+                      <span className="block text-sm font-semibold text-gray-800">
+                        Save these details to My Profile
+                      </span>
+                      <span className="mt-1 block text-xs leading-5 text-gray-500">
+                        Update your saved name, contact number and delivery
+                        address for your next purchase. Your email address
+                        cannot be changed.
+                      </span>
+                    </span>
+                  </label>
                 </div>
               </section>
 

@@ -1,6 +1,7 @@
 
 import { Cart } from "../models/cart.model.js";
 import { Order } from "../models/order.model.js";
+import { Product } from "../models/product.model.js";
 import axios from "axios";
 import crypto from "node:crypto";
 
@@ -62,7 +63,6 @@ const normalizeAmount = (value) => {
   return Number(String(value).replace(/,/g, ""));
 };
 
-// Validate delivery details supplied by checkout.
 const validateDeliveryInfo = (deliveryInfo) => {
   if (!deliveryInfo || typeof deliveryInfo !== "object") {
     return null;
@@ -92,8 +92,10 @@ const validateDeliveryInfo = (deliveryInfo) => {
   return cleanInfo;
 };
 
-// Get only the products selected by the customer.
-// Amount is calculated from the database cart.
+// ======================================
+// CART HELPERS
+// ======================================
+
 const getSelectedCartItems = async (userId, selectedProductIds) => {
   if (
     !Array.isArray(selectedProductIds) ||
@@ -136,7 +138,6 @@ const getSelectedCartItems = async (userId, selectedProductIds) => {
   return { cart, selectedItems, amount };
 };
 
-// Convert cart items into order items.
 const makeOrderItems = (items) => {
   return items.map((item) => ({
     productId: item.productId,
@@ -148,7 +149,6 @@ const makeOrderItems = (items) => {
   }));
 };
 
-// Remove only products included in this order.
 const removePurchasedItems = async (order) => {
   const purchasedIds = new Set(
     order.items.map((item) => String(item.productId))
@@ -163,6 +163,132 @@ const removePurchasedItems = async (order) => {
   );
 
   await cart.save();
+};
+
+// ======================================
+// STOCK MANAGEMENT
+// ======================================
+
+// Reserve stock when an order is created.
+// Conditional updates prevent stock from becoming negative.
+const reserveOrderStock = async (order) => {
+  if (order.stockDeducted) {
+    return;
+  }
+
+  const reservedItems = [];
+
+  try {
+    for (const item of order.items) {
+      const quantity = Number(item.quantity);
+
+      if (!Number.isInteger(quantity) || quantity <= 0) {
+        throw new Error(`Invalid quantity for ${item.name}.`);
+      }
+
+      const result = await Product.updateOne(
+        {
+          _id: item.productId,
+          stock: { $gte: quantity },
+        },
+        {
+          $inc: { stock: -quantity },
+        }
+      );
+
+      if (result.modifiedCount !== 1) {
+        throw new Error(
+          `Insufficient stock for "${item.name}". Please update your cart.`
+        );
+      }
+
+      reservedItems.push(item);
+    }
+
+    // Mark the order only after all its items are reserved.
+    const updatedOrder = await Order.updateOne(
+      {
+        _id: order._id,
+        stockDeducted: false,
+      },
+      {
+        $set: { stockDeducted: true },
+      }
+    );
+
+    if (updatedOrder.modifiedCount !== 1) {
+      throw new Error("Could not confirm stock reservation.");
+    }
+
+    order.stockDeducted = true;
+  } catch (error) {
+    // Return any stock already reserved if a later item fails.
+    for (const item of reservedItems) {
+      await Product.updateOne(
+        { _id: item.productId },
+        { $inc: { stock: Number(item.quantity) } }
+      );
+    }
+
+    throw error;
+  }
+};
+
+// Restore stock only once for an order.
+const restoreOrderStock = async (order) => {
+  const claimedOrder = await Order.findOneAndUpdate(
+    {
+      _id: order._id,
+      stockDeducted: true,
+    },
+    {
+      $set: { stockDeducted: false },
+    },
+    { new: true }
+  );
+
+  // Already restored or never reserved.
+  if (!claimedOrder) {
+    return;
+  }
+
+  for (const item of claimedOrder.items) {
+    const result = await Product.updateOne(
+      { _id: item.productId },
+      { $inc: { stock: Number(item.quantity) } }
+    );
+
+    if (result.matchedCount !== 1) {
+      throw new Error(
+        `Could not restore stock for "${item.name}". Product not found.`
+      );
+    }
+  }
+};
+
+// Mark a pending payment as failed and restore its reserved stock.
+const failOrderPayment = async (order) => {
+  if (order.status !== "pending") {
+    return;
+  }
+
+  await restoreOrderStock(order);
+
+  order.status = "failed";
+  await order.save();
+};
+
+// Create an order and reserve its stock.
+const createOrderWithStock = async (orderData) => {
+  const order = await Order.create(orderData);
+
+  try {
+    await reserveOrderStock(order);
+    return order;
+  } catch (error) {
+    await Order.deleteOne({ _id: order._id });
+    throw error;
+  }
 };
 
 // ======================================
@@ -239,7 +365,7 @@ export const khaltiPayment = async (req, res) => {
       }
     );
 
-    await Order.create({
+    await createOrderWithStock({
       userId,
       items: makeOrderItems(selectedItems),
       totalAmount: amount,
@@ -324,13 +450,19 @@ export const verifyKhaltiPayment = async (req, res) => {
     const result = response.data;
 
     if (result.status === "Completed") {
+      if (order.status === "failed" || order.orderStatus === "cancelled") {
+        return res.status(400).json({
+          success: false,
+          message: "This order is no longer active.",
+        });
+      }
+
       if (order.status !== "completed") {
         order.status = "completed";
         order.paidAt = new Date();
         order.transactionId = result.transaction_id;
 
         await order.save();
-
         await removePurchasedItems(order);
       }
 
@@ -346,8 +478,7 @@ export const verifyKhaltiPayment = async (req, res) => {
       ["User canceled", "Expired", "Refunded"].includes(result.status) &&
       order.status === "pending"
     ) {
-      order.status = "failed";
-      await order.save();
+      await failOrderPayment(order);
     }
 
     return res.json({
@@ -441,7 +572,7 @@ export const esewaPayment = async (req, res) => {
       signature,
     };
 
-    await Order.create({
+    await createOrderWithStock({
       userId,
       items: makeOrderItems(selectedItems),
       totalAmount: amount,
@@ -515,13 +646,10 @@ export const verifyEsewaPayment = async (req, res) => {
       });
     }
 
-    if (
-      decodedData.status !== "COMPLETE" ||
-      decodedData.product_code !== ESEWA_PRODUCT_CODE
-    ) {
-      return res.json({
+    if (decodedData.product_code !== ESEWA_PRODUCT_CODE) {
+      return res.status(400).json({
         success: false,
-        message: "eSewa payment was not completed.",
+        message: "Invalid eSewa product code.",
       });
     }
 
@@ -537,6 +665,17 @@ export const verifyEsewaPayment = async (req, res) => {
       return res.status(404).json({
         success: false,
         message: "Matching eSewa order was not found.",
+      });
+    }
+
+    if (decodedData.status !== "COMPLETE") {
+      if (order.status === "pending") {
+        await failOrderPayment(order);
+      }
+
+      return res.json({
+        success: false,
+        message: "eSewa payment was not completed.",
       });
     }
 
@@ -576,8 +715,7 @@ export const verifyEsewaPayment = async (req, res) => {
         ["NOT_FOUND", "CANCELED"].includes(result.status) &&
         order.status === "pending"
       ) {
-        order.status = "failed";
-        await order.save();
+        await failOrderPayment(order);
       }
 
       return res.json({
@@ -587,7 +725,13 @@ export const verifyEsewaPayment = async (req, res) => {
       });
     }
 
-    // Record the actual successful payment date.
+    if (order.status === "failed" || order.orderStatus === "cancelled") {
+      return res.status(400).json({
+        success: false,
+        message: "This order is no longer active.",
+      });
+    }
+
     if (order.status !== "completed") {
       order.status = "completed";
       order.paidAt = new Date();
@@ -596,7 +740,6 @@ export const verifyEsewaPayment = async (req, res) => {
         result.ref_id || decodedData.transaction_code;
 
       await order.save();
-
       await removePurchasedItems(order);
     }
 
@@ -646,7 +789,7 @@ export const createCodOrder = async (req, res) => {
       selectedProductIds
     );
 
-    const order = await Order.create({
+    const order = await createOrderWithStock({
       userId,
       items: makeOrderItems(selectedItems),
       totalAmount: amount,

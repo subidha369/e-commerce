@@ -102,10 +102,18 @@ const orderSchema = new mongoose.Schema(
       enum: ["pending", "processing", "delivered", "cancelled"],
       default: "pending",
     },
+
+    // Tracks whether stock is currently reserved for this order
+    stockDeducted: {
+      type: Boolean,
+      default: false,
+    },
+
     paidAt: {
       type: Date,
       default: null,
     },
+
     orderStatusHistory: {
       type: [orderStatusHistorySchema],
       default: [],

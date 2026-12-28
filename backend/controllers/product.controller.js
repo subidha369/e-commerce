@@ -1,92 +1,158 @@
+
 import { Product } from "../models/product.model.js";
 import { User } from "../models/user.model.js";
 
 // CREATE PRODUCT (ADMIN ONLY)
 export const createProduct = async (req, res) => {
-  const { name, price, description, category, stock, image } = req.body || {};
+  try {
+    const {
+      name,
+      price,
+      description,
+      category,
+      stock,
+      image,
+    } = req.body || {};
 
-  if (!name || !price) {
-    return res.status(400).json({
-      message: "Name and price are required"
+    if (!name || price === undefined || price === "") {
+      return res.status(400).json({
+        success: false,
+        message: "Name and price are required",
+      });
+    }
+
+    const productImage = req.file
+      ? `/uploads/${req.file.filename}`
+      : image || "";
+
+    const product = await Product.create({
+      name,
+      price: Number(price),
+      description,
+      category,
+      stock: stock === "" || stock === undefined ? 0 : Number(stock),
+      image: productImage,
+      createdBy: req.user._id,
+    });
+
+    res.status(201).json({
+      success: true,
+      message: "Product created",
+      product,
+    });
+  } catch (error) {
+    console.error("Create product error:", error);
+
+    res.status(500).json({
+      success: false,
+      message: error.message || "Failed to create product",
     });
   }
-
-  const product = await Product.create({
-    name,
-    price,
-    description,
-    category,
-    stock,
-    image,
-    createdBy: req.user._id,
-  });
-
-  res.status(201).json({
-    message: "Product created",
-    product,
-  });
 };
 
-// GET ALL PRODUCTS WITH PAGINATION (PUBLIC)
+// GET ALL PRODUCTS (PUBLIC)
+// Supports pagination, search, category, price range and sorting.
 export const getProducts = async (req, res) => {
   try {
-    // Pagination parameters
-    const page = parseInt(req.query.page) || 1;
-    const limit = parseInt(req.query.limit) || 12;
+    const page = Math.max(1, parseInt(req.query.page) || 1);
+    const limit = Math.max(
+      1,
+      Math.min(50, parseInt(req.query.limit) || 12)
+    );
+
+    const {
+      category,
+      search,
+      minPrice,
+      maxPrice,
+      sortBy = "createdAt",
+      sortOrder = "desc",
+    } = req.query;
+
+    const filter = {};
+
+    // Category filter
+    if (category && category !== "all") {
+      filter.category = category;
+    }
+
+    // Search by product name
+    if (search && search.trim()) {
+      const escapedSearch = search.trim().replace(
+        /[.*+?^${}()|[\]\\]/g,
+        "\\$&"
+      );
+
+      filter.name = {
+        $regex: escapedSearch,
+        $options: "i",
+      };
+    }
+
+    // Price range filter
+    if (minPrice !== undefined || maxPrice !== undefined) {
+      filter.price = {};
+
+      if (minPrice !== undefined && minPrice !== "") {
+        filter.price.$gte = Number(minPrice);
+      }
+
+      if (maxPrice !== undefined && maxPrice !== "") {
+        filter.price.$lte = Number(maxPrice);
+      }
+    }
+
+    // Only allow valid sorting fields
+    const allowedSortFields = [
+      "name",
+      "price",
+      "createdAt",
+      "stock",
+    ];
+
+    const selectedSort = allowedSortFields.includes(sortBy)
+      ? sortBy
+      : "createdAt";
+
+    const sortDirection = sortOrder === "asc" ? 1 : -1;
+
+    const sort = {
+      [selectedSort]: sortDirection,
+    };
+
     const skip = (page - 1) * limit;
-    
-    // Sorting parameters
-    const sortField = req.query.sortBy || 'createdAt';
-    const sortOrder = req.query.sortOrder === 'asc' ? 1 : -1;
-    const sort = { [sortField]: sortOrder };
-    
-    // Filtering parameters
-    let filter = {};
-    
-    if (req.query.category) {
-      filter.category = req.query.category;
-    }
-    
-    if (req.query.search) {
-      filter.name = { $regex: req.query.search, $options: 'i' };
-    }
-    
-    if (req.query.minPrice) {
-      filter.price = { ...filter.price, $gte: parseFloat(req.query.minPrice) };
-    }
-    
-    if (req.query.maxPrice) {
-      filter.price = { ...filter.price, $lte: parseFloat(req.query.maxPrice) };
-    }
-    
-    // Execute both queries in parallel for better performance
+
     const [products, totalProducts] = await Promise.all([
       Product.find(filter)
         .sort(sort)
         .skip(skip)
         .limit(limit)
         .lean(),
-      Product.countDocuments(filter)
+
+      Product.countDocuments(filter),
     ]);
-    
-    res.json({
+
+    const totalPages = Math.ceil(totalProducts / limit);
+
+    res.status(200).json({
       success: true,
       products,
       pagination: {
         currentPage: page,
-        totalPages: Math.ceil(totalProducts / limit),
+        totalPages,
         totalProducts,
         limit,
-        hasNextPage: page < Math.ceil(totalProducts / limit),
-        hasPrevPage: page > 1
-      }
+        hasNextPage: page < totalPages,
+        hasPrevPage: page > 1,
+      },
     });
   } catch (error) {
     console.error("Get products error:", error);
-    res.status(500).json({ 
-      success: false, 
+
+    res.status(500).json({
+      success: false,
       message: "Error fetching products",
-      error: error.message 
+      error: error.message,
     });
   }
 };
@@ -94,19 +160,64 @@ export const getProducts = async (req, res) => {
 // UPDATE PRODUCT (ADMIN ONLY)
 export const updateProduct = async (req, res) => {
   try {
+    const {
+      name,
+      price,
+      description,
+      category,
+      stock,
+      image,
+    } = req.body || {};
+
+    const updateData = {};
+
+    if (name !== undefined) updateData.name = name;
+    if (price !== undefined && price !== "") {
+      updateData.price = Number(price);
+    }
+    if (description !== undefined) {
+      updateData.description = description;
+    }
+    if (category !== undefined) updateData.category = category;
+    if (stock !== undefined && stock !== "") {
+      updateData.stock = Number(stock);
+    }
+
+    // Newly uploaded image takes priority over the URL.
+    if (req.file) {
+      updateData.image = `/uploads/${req.file.filename}`;
+    } else if (image !== undefined) {
+      updateData.image = image;
+    }
+
     const product = await Product.findByIdAndUpdate(
       req.params.id,
-      req.body,
-      { new: true }
+      updateData,
+      {
+        new: true,
+        runValidators: true,
+      }
     );
 
     if (!product) {
-      return res.status(404).json({ message: "Product not found" });
+      return res.status(404).json({
+        success: false,
+        message: "Product not found",
+      });
     }
 
-    res.json(product);
+    res.status(200).json({
+      success: true,
+      message: "Product updated successfully",
+      product,
+    });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    console.error("Update product error:", error);
+
+    res.status(500).json({
+      success: false,
+      message: error.message || "Failed to update product",
+    });
   }
 };
 
@@ -116,14 +227,25 @@ export const deleteProduct = async (req, res) => {
     const product = await Product.findById(req.params.id);
 
     if (!product) {
-      return res.status(404).json({ message: "Product not found" });
+      return res.status(404).json({
+        success: false,
+        message: "Product not found",
+      });
     }
 
     await product.deleteOne();
 
-    res.status(200).json({ message: "Product deleted" });
+    res.status(200).json({
+      success: true,
+      message: "Product deleted",
+    });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    console.error("Delete product error:", error);
+
+    res.status(500).json({
+      success: false,
+      message: error.message,
+    });
   }
 };
 
@@ -131,33 +253,38 @@ export const deleteProduct = async (req, res) => {
 export const getProductById = async (req, res) => {
   try {
     const product = await Product.findById(req.params.id).lean();
-    
+
     if (!product) {
-      return res.status(404).json({ 
-        success: false, 
-        message: "Product not found" 
+      return res.status(404).json({
+        success: false,
+        message: "Product not found",
       });
     }
-    
-    res.json({
+
+    res.status(200).json({
       success: true,
-      product
+      product,
     });
   } catch (error) {
-    res.status(500).json({ 
-      success: false, 
+    console.error("Get product error:", error);
+
+    res.status(500).json({
+      success: false,
       message: "Error fetching product",
-      error: error.message 
+      error: error.message,
     });
   }
 };
 
-
-// GET NEW ARRIVALS (Latest products with pagination)
+// GET NEW ARRIVALS
 export const getNewArrivals = async (req, res) => {
   try {
     const page = Math.max(1, parseInt(req.query.page) || 1);
-    const limit = Math.max(1, Math.min(50, parseInt(req.query.limit) || 4));
+    const limit = Math.max(
+      1,
+      Math.min(50, parseInt(req.query.limit) || 4)
+    );
+
     const skip = (page - 1) * limit;
 
     const [products, totalProducts] = await Promise.all([
@@ -167,10 +294,10 @@ export const getNewArrivals = async (req, res) => {
         .limit(limit)
         .lean(),
 
-      Product.countDocuments()
+      Product.countDocuments(),
     ]);
 
-    return res.status(200).json({
+    res.status(200).json({
       success: true,
       products,
       pagination: {
@@ -179,39 +306,44 @@ export const getNewArrivals = async (req, res) => {
         totalProducts,
         limit,
         hasNextPage: page < Math.ceil(totalProducts / limit),
-        hasPrevPage: page > 1
-      }
+        hasPrevPage: page > 1,
+      },
     });
-
   } catch (error) {
     console.error("Get new arrivals error:", error);
 
-    return res.status(500).json({
+    res.status(500).json({
       success: false,
       message: "Error fetching new arrivals",
-      error: error.message
+      error: error.message,
     });
   }
 };
 
-// GET PRODUCTS BY CATEGORY (with pagination)
+// GET PRODUCTS BY CATEGORY
 export const getProductsByCategory = async (req, res) => {
   try {
     const { category } = req.params;
-    const page = parseInt(req.query.page) || 1;
-    const limit = parseInt(req.query.limit) || 12;
+
+    const page = Math.max(1, parseInt(req.query.page) || 1);
+    const limit = Math.max(
+      1,
+      Math.min(50, parseInt(req.query.limit) || 12)
+    );
+
     const skip = (page - 1) * limit;
-    
+
     const [products, totalProducts] = await Promise.all([
       Product.find({ category })
         .sort({ createdAt: -1 })
         .skip(skip)
         .limit(limit)
         .lean(),
-      Product.countDocuments({ category })
+
+      Product.countDocuments({ category }),
     ]);
-    
-    res.json({
+
+    res.status(200).json({
       success: true,
       products,
       pagination: {
@@ -219,99 +351,102 @@ export const getProductsByCategory = async (req, res) => {
         totalPages: Math.ceil(totalProducts / limit),
         totalProducts,
         limit,
-        category
-      }
+        category,
+      },
     });
   } catch (error) {
-    res.status(500).json({ 
-      success: false, 
+    console.error("Get products by category error:", error);
+
+    res.status(500).json({
+      success: false,
       message: "Error fetching products by category",
-      error: error.message 
+      error: error.message,
     });
   }
 };
 
-// GET ALL CATEGORIES (unique categories from products)
+// GET ALL CATEGORIES
 export const getCategories = async (req, res) => {
   try {
-    // Use aggregation for better performance
     const categories = await Product.aggregate([
       {
         $match: {
-          category: { $exists: true, $ne: null, $ne: "" }
-        }
+          category: {
+            $nin: [null, ""],
+          },
+        },
       },
       {
         $group: {
           _id: "$category",
           productCount: { $sum: 1 },
-          image: { $first: "$image" }
-        }
+          image: { $first: "$image" },
+        },
       },
       {
         $project: {
           name: "$_id",
           productCount: 1,
           image: 1,
-          _id: 0
-        }
+          _id: 0,
+        },
       },
       {
-        $sort: { name: 1 }
-      }
+        $sort: { name: 1 },
+      },
     ]);
-    
-    // If no categories found via aggregation, try distinct as fallback
+
     if (!categories || categories.length === 0) {
-      const distinctCategories = await Product.distinct("category");
-      const filtered = distinctCategories.filter(c => c && c.trim() !== "");
-      
-      const categoryData = await Promise.all(
-        filtered.map(async (name) => {
-          const count = await Product.countDocuments({ category: name });
-          return { name, productCount: count };
-        })
-      );
-      
-      return res.json(categoryData);
+      return res.status(200).json([]);
     }
-    
-    res.json(categories);
+
+    res.status(200).json(categories);
   } catch (error) {
     console.error("Get categories error:", error);
-    res.status(500).json({ 
+
+    res.status(500).json({
       message: "Error fetching categories",
-      error: error.message 
+      error: error.message,
     });
   }
 };
-
-// ========== ADD THESE MISSING FUNCTIONS ==========
 
 // ADD NEW CATEGORY (ADMIN ONLY)
 export const addCategory = async (req, res) => {
   try {
     const { name } = req.body;
-    
+
     if (!name || !name.trim()) {
-      return res.status(400).json({ message: "Category name is required" });
+      return res.status(400).json({
+        message: "Category name is required",
+      });
     }
 
     const trimmedName = name.trim();
-    
-    // Check if category already exists
-    const exists = await Product.findOne({ category: trimmedName });
+
+    const exists = await Product.findOne({
+      category: trimmedName,
+    });
+
     if (exists) {
-      return res.status(409).json({ message: "Category already exists" });
+      return res.status(409).json({
+        message: "Category already exists",
+      });
     }
 
-    res.status(201).json({ 
-      message: "Category added successfully", 
-      category: { name: trimmedName, productCount: 0 } 
+    res.status(201).json({
+      message: "Category added successfully",
+      category: {
+        name: trimmedName,
+        productCount: 0,
+      },
     });
   } catch (error) {
     console.error("Add category error:", error);
-    res.status(500).json({ message: error.message });
+
+    res.status(500).json({
+      message: error.message,
+    });
   }
 };
 
@@ -320,27 +455,28 @@ export const deleteCategory = async (req, res) => {
   try {
     const { name } = req.params;
     const decodedName = decodeURIComponent(name);
-    
-    // Update products with this category to "Uncategorized"
+
     const result = await Product.updateMany(
       { category: decodedName },
       { $set: { category: "Uncategorized" } }
     );
-    
-    res.json({ 
+
+    res.status(200).json({
       message: `Category "${decodedName}" removed from ${result.modifiedCount} products`,
-      modifiedCount: result.modifiedCount
+      modifiedCount: result.modifiedCount,
     });
   } catch (error) {
     console.error("Delete category error:", error);
-    res.status(500).json({ message: error.message });
+
+    res.status(500).json({
+      message: error.message,
+    });
   }
 };
 
 // DASHBOARD STATS (ADMIN ONLY)
 export const getDashboardStats = async (req, res) => {
   try {
-    // Run all queries in parallel for better performance
     const [
       totalProducts,
       totalUsers,
@@ -349,51 +485,66 @@ export const getDashboardStats = async (req, res) => {
       lowStock,
       totalValueResult,
       recentProducts,
-      recentUsers
+      recentUsers,
     ] = await Promise.all([
       Product.countDocuments(),
+
       User.countDocuments(),
+
       Product.distinct("category"),
+
       Product.countDocuments({ stock: 0 }),
-      Product.countDocuments({ stock: { $gt: 0, $lte: 5 } }),
+
+      Product.countDocuments({
+        stock: { $gt: 0, $lte: 5 },
+      }),
+
       Product.aggregate([
         {
           $group: {
             _id: null,
-            totalValue: { $sum: { $multiply: ["$price", "$stock"] } }
-          }
-        }
+            totalValue: {
+              $sum: {
+                $multiply: ["$price", "$stock"],
+              },
+            },
+          },
+        },
       ]),
+
       Product.find()
         .select("name image price stock category createdAt")
         .sort({ createdAt: -1 })
         .limit(2)
         .lean(),
+
       User.find()
         .select("name email role createdAt")
         .sort({ createdAt: -1 })
         .limit(2)
-        .lean()
+        .lean(),
     ]);
 
-    res.json({
+    res.status(200).json({
       success: true,
       totalProducts,
       totalUsers,
-      totalCategories: categories.filter(c => c && c.trim() !== "").length,
+      totalCategories: categories.filter(
+        (category) => category && category.trim() !== ""
+      ).length,
       outOfStock,
       lowStock,
       totalValue: totalValueResult[0]?.totalValue || 0,
       recentProducts,
-      recentUsers
+      recentUsers,
     });
-
   } catch (error) {
     console.error("Dashboard stats error:", error);
-    res.status(500).json({ 
+
+    res.status(500).json({
       success: false,
       message: "Failed to fetch dashboard stats",
-      error: error.message 
+      error: error.message,
     });
   }
 };

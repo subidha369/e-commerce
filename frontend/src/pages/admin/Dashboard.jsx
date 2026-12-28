@@ -15,6 +15,8 @@ import {
   TrendingUp,
 } from "lucide-react";
 
+import { getProductImageUrl } from "../../utils/imageUrl";
+
 const formatCurrency = (amount = 0) =>
   "रू " +
   new Intl.NumberFormat("en-IN", {
@@ -97,7 +99,7 @@ function Dashboard() {
     return (
       <div className="flex min-h-[60vh] items-center justify-center">
         <div className="text-center">
-          <div className="mx-auto h-10 w-10 animate-spin rounded-full border-4 border-gray-200 border-t-blue-600" />
+          <div className="mx-auto h-10 w-10 animate-spin rounded-full border-4 border-gray-200 border-t-[#BE1E2D]" />
           <p className="mt-4 text-sm font-medium text-gray-500">
             Loading dashboard...
           </p>
@@ -112,27 +114,27 @@ function Dashboard() {
       value: stats.totalProducts,
       subtext: `${stats.totalCategories} categories`,
       icon: <Package size={21} strokeWidth={1.8} />,
-      iconColor: "text-blue-600",
-      iconBg: "bg-blue-50",
-      accent: "border-l-blue-500",
+      iconColor: "text-[#BE1E2D]",
+      iconBg: "bg-[#BE1E2D]/10",
+      accent: "border-l-[#BE1E2D]",
     },
     {
       label: "Total Users",
       value: stats.totalUsers,
       subtext: "Registered accounts",
       icon: <Users size={21} strokeWidth={1.8} />,
-      iconColor: "text-violet-600",
-      iconBg: "bg-violet-50",
-      accent: "border-l-violet-500",
+      iconColor: "text-gray-700",
+      iconBg: "bg-gray-100",
+      accent: "border-l-gray-500",
     },
     {
       label: "Inventory Value",
       value: formatCurrency(stats.totalValue),
       subtext: "Current stock value",
       icon: <Wallet size={21} strokeWidth={1.8} />,
-      iconColor: "text-emerald-600",
-      iconBg: "bg-emerald-50",
-      accent: "border-l-emerald-500",
+      iconColor: "text-gray-700",
+      iconBg: "bg-gray-100",
+      accent: "border-l-gray-500",
     },
     {
       label: "Out of Stock",
@@ -170,15 +172,15 @@ function Dashboard() {
     <div className="space-y-6">
 
       {/* Welcome Banner */}
-      <div className="relative overflow-hidden rounded-xl bg-gradient-to-r from-slate-800 to-slate-700 px-6 py-8 text-white shadow-sm sm:px-8 lg:py-10">
-        <div className="pointer-events-none absolute -right-12 -top-20 h-64 w-64 rounded-full bg-blue-400/10 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-24 right-1/3 h-64 w-64 rounded-full bg-blue-300/10 blur-3xl" />
+      <div className="relative overflow-hidden rounded-xl bg-gradient-to-r from-gray-900 to-gray-800 px-6 py-8 text-white shadow-sm sm:px-8 lg:py-10">
+        <div className="pointer-events-none absolute -right-12 -top-20 h-64 w-64 rounded-full bg-blue-500/10 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-24 right-1/3 h-64 w-64 rounded-full bg-white/5 blur-3xl" />
 
         <div className="relative flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
           <div>
             <div className="mb-3 flex items-center gap-2">
               <span className="h-2 w-2 rounded-full bg-emerald-400" />
-              <span className="text-xs font-semibold uppercase tracking-[0.15em] text-slate-300">
+              <span className="text-xs font-semibold uppercase tracking-[0.15em] text-gray-300">
                 Admin Overview
               </span>
             </div>
@@ -187,18 +189,18 @@ function Dashboard() {
               Welcome back, {user?.name?.split(" ")[0] || "Admin"}
             </h2>
 
-            <p className="mt-2 text-sm text-slate-300">
+            <p className="mt-2 text-sm text-gray-300">
               Here's what's happening with your store today.
             </p>
 
             <div className="mt-5 flex flex-wrap items-center gap-5 text-sm">
-              <div className="flex items-center gap-2 text-slate-200">
-                <Package size={16} className="text-blue-300" />
+              <div className="flex items-center gap-2 text-gray-200">
+                <Package size={16} className="text-blue-500" />
                 {stats.totalProducts} Products
               </div>
 
-              <div className="flex items-center gap-2 text-slate-200">
-                <Users size={16} className="text-blue-300" />
+              <div className="flex items-center gap-2 text-gray-200">
+                <Users size={16} className="text-blue-500" />
                 {stats.totalUsers} Users
               </div>
             </div>
@@ -208,7 +210,7 @@ function Dashboard() {
             <button
               onClick={() => fetchDashboardData(true)}
               disabled={refreshing}
-              className="inline-flex items-center rounded-lg border border-slate-500 bg-slate-700 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-slate-600 disabled:opacity-60"
+              className="inline-flex items-center rounded-lg border border-gray-600 bg-gray-700 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-gray-600 disabled:opacity-60"
             >
               <RefreshCw
                 size={16}
@@ -291,7 +293,7 @@ function Dashboard() {
               to={item.path}
               className="group rounded-xl border border-gray-200 bg-white p-5 shadow-sm transition hover:border-gray-400 hover:shadow-md sm:p-6"
             >
-              <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-gray-100 text-gray-700 transition group-hover:bg-blue-50 group-hover:text-blue-600">
+              <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-gray-100 text-gray-700 transition group-hover:bg-[#BE1E2D]/10 group-hover:text-[#BE1E2D]">
                 {item.icon}
               </div>
 
@@ -305,7 +307,7 @@ function Dashboard() {
 
               <ArrowRight
                 size={18}
-                className="mt-4 text-gray-400 transition group-hover:translate-x-1 group-hover:text-blue-600"
+                className="mt-4 text-gray-400 transition group-hover:translate-x-1 group-hover:text-[#BE1E2D]"
               />
             </Link>
           ))}
@@ -329,7 +331,7 @@ function Dashboard() {
 
             <Link
               to="/admin/products"
-              className="inline-flex items-center text-sm font-semibold text-blue-600 transition hover:text-blue-700"
+              className="inline-flex items-center text-sm font-semibold text-[#BE1E2D] transition hover:text-[#a71927]"
             >
               View All <ArrowRight size={15} className="ml-1" />
             </Link>
@@ -360,17 +362,15 @@ function Dashboard() {
                     className="flex items-center gap-3 rounded-lg p-3 transition hover:bg-gray-50"
                   >
                     <div className="h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-gray-200 bg-gray-100">
-                      {product.image ? (
-                        <img
-                          src={product.image}
-                          alt={product.name}
-                          className="h-full w-full object-cover"
-                        />
-                      ) : (
-                        <div className="flex h-full items-center justify-center text-gray-400">
-                          <Package size={21} />
-                        </div>
-                      )}
+                      <img
+                        src={getProductImageUrl(product.image)}
+                        alt={product.name || "Product"}
+                        onError={(e) => {
+                          e.currentTarget.src =
+                            "https://placehold.co/600x500/f7f7f7/999999?text=No+Image";
+                        }}
+                        className="h-full w-full object-cover"
+                      />
                     </div>
 
                     <div className="min-w-0 flex-1">
@@ -417,7 +417,7 @@ function Dashboard() {
 
             <Link
               to="/admin/users"
-              className="inline-flex items-center text-sm font-semibold text-blue-600 transition hover:text-blue-700"
+              className="inline-flex items-center text-sm font-semibold text-[#BE1E2D] transition hover:text-[#a71927]"
             >
               View All <ArrowRight size={15} className="ml-1" />
             </Link>
@@ -433,7 +433,7 @@ function Dashboard() {
                   <div
                     className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-sm font-bold ${
                       customer.role === "admin"
-                        ? "bg-blue-50 text-blue-600"
+                        ? "bg-[#BE1E2D]/10 text-[#BE1E2D]"
                         : "bg-gray-100 text-gray-600"
                     }`}
                   >
@@ -452,7 +452,7 @@ function Dashboard() {
                   <span
                     className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
                       customer.role === "admin"
-                        ? "bg-blue-50 text-blue-600"
+                        ? "bg-[#BE1E2D]/10 text-[#BE1E2D]"
                         : "bg-gray-100 text-gray-600"
                     }`}
                   >

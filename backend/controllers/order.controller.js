@@ -1,5 +1,5 @@
 
-import { Order } from '../models/order.model.js';
+import { Order } from "../models/order.model.js";
 import { Product } from "../models/product.model.js";
 import { User } from "../models/user.model.js";
 import { sendOrderStatusEmail } from "../utils/sendEmail.js";
@@ -18,23 +18,128 @@ const getNepalDayStart = (date = new Date()) => {
   );
 };
 
+// Restore stock when an order is cancelled.
+const cancelOrderAndRestoreStock = async (order, previousStatus) => {
+  const changedAt = new Date();
+
+  // Claim the cancellation so the same order cannot normally
+  // restore its stock twice.
+  const updatedOrder = await Order.findOneAndUpdate(
+    {
+      _id: order._id,
+      orderStatus: previousStatus,
+      stockDeducted: true,
+    },
+    {
+      $set: {
+        orderStatus: "cancelled",
+        stockDeducted: false,
+      },
+      $push: {
+        orderStatusHistory: {
+          status: "cancelled",
+          changedAt,
+        },
+      },
+    },
+    { new: true }
+  );
+
+  if (!updatedOrder) {
+    throw new Error(
+      "Order was already updated. Please refresh and try again."
+    );
+  }
+
+  const restoredItems = [];
+
+  try {
+    for (const item of updatedOrder.items) {
+      const quantity = Number(item.quantity);
+
+      if (!Number.isInteger(quantity) || quantity <= 0) {
+        throw new Error(
+          `Invalid quantity for product "${item.name}".`
+        );
+      }
+
+      const result = await Product.updateOne(
+        { _id: item.productId },
+        { $inc: { stock: quantity } }
+      );
+
+      if (result.matchedCount !== 1) {
+        throw new Error(
+          `Could not restore stock for "${item.name}". Product not found.`
+        );
+      }
+
+      restoredItems.push(item);
+    }
+
+    return updatedOrder;
+  } catch (error) {
+    // Reverse stock changes already made if a later item fails.
+    for (const item of restoredItems) {
+      try {
+        await Product.updateOne(
+          { _id: item.productId },
+          { $inc: { stock: -Number(item.quantity) } }
+        );
+      } catch (rollbackError) {
+        console.error("Stock rollback error:", rollbackError);
+      }
+    }
+
+    // Attempt to return the order to its previous state.
+    try {
+      await Order.updateOne(
+        {
+          _id: order._id,
+          orderStatus: "cancelled",
+          stockDeducted: false,
+        },
+        {
+          $set: {
+            orderStatus: previousStatus,
+            stockDeducted: true,
+          },
+          $pull: {
+            orderStatusHistory: {
+              status: "cancelled",
+              changedAt,
+            },
+          },
+        }
+      );
+    } catch (rollbackError) {
+      console.error("Order rollback error:", rollbackError);
+    }
+
+    throw error;
+  }
+};
+
 // GET /api/orders/my-orders
 export const getMyOrders = async (req, res) => {
   try {
     const userId = req.user._id;
-    const orders = await Order.find({ userId }).sort({ createdAt: -1 });
+
+    const orders = await Order.find({ userId }).sort({
+      createdAt: -1,
+    });
 
     return res.status(200).json({
       success: true,
-      orders
+      orders,
     });
   } catch (error) {
-    console.error('Get my orders error:', error);
+    console.error("Get my orders error:", error);
 
     return res.status(500).json({
       success: false,
-      message: 'Error fetching orders',
-      error: error.message
+      message: "Error fetching orders",
+      error: error.message,
     });
   }
 };
@@ -47,31 +152,33 @@ export const getOrderById = async (req, res) => {
     if (!order) {
       return res.status(404).json({
         success: false,
-        message: 'Order not found'
+        message: "Order not found",
       });
     }
 
-    const isOwner = order.userId.toString() === req.user._id.toString();
-    const isAdmin = req.user.role === 'admin';
+    const isOwner =
+      order.userId.toString() === req.user._id.toString();
+
+    const isAdmin = req.user.role === "admin";
 
     if (!isOwner && !isAdmin) {
       return res.status(403).json({
         success: false,
-        message: 'Not authorized to view this order'
+        message: "Not authorized to view this order",
       });
     }
 
     return res.status(200).json({
       success: true,
-      order
+      order,
     });
   } catch (error) {
-    console.error('Get order by id error:', error);
+    console.error("Get order by id error:", error);
 
     return res.status(500).json({
       success: false,
-      message: 'Error fetching order',
-      error: error.message
+      message: "Error fetching order",
+      error: error.message,
     });
   }
 };
@@ -80,26 +187,26 @@ export const getOrderById = async (req, res) => {
 export const adminGetAllOrders = async (req, res) => {
   try {
     const orders = await Order.find()
-      .populate('userId', 'name email')
+      .populate("userId", "name email")
       .sort({ createdAt: -1 });
 
     return res.status(200).json({
       success: true,
-      orders
+      orders,
     });
   } catch (error) {
-    console.error('Admin get all orders error:', error);
+    console.error("Admin get all orders error:", error);
 
     return res.status(500).json({
       success: false,
-      message: 'Error fetching orders',
-      error: error.message
+      message: "Error fetching orders",
+      error: error.message,
     });
   }
 };
 
 // PATCH /api/orders/:id/status
-// Updates fulfillment status only. Payment status remains independent.
+// Updates fulfillment status and restores stock on cancellation.
 export const updateOrderStatus = async (req, res) => {
   try {
     const { orderStatus } = req.body;
@@ -152,22 +259,51 @@ export const updateOrderStatus = async (req, res) => {
       });
     }
 
-    order.orderStatus = orderStatus;
+    let updatedOrder;
 
-    order.orderStatusHistory.push({
-      status: orderStatus,
-      changedAt: new Date(),
-    });
+    if (orderStatus === "cancelled" && order.stockDeducted) {
+      // Restore reserved stock when cancelling an order.
+      updatedOrder = await cancelOrderAndRestoreStock(
+        order,
+        previousStatus
+      );
+    } else {
+      // Normal status update; no stock change.
+      updatedOrder = await Order.findOneAndUpdate(
+        {
+          _id: order._id,
+          orderStatus: previousStatus,
+        },
+        {
+          $set: {
+            orderStatus,
+          },
+          $push: {
+            orderStatusHistory: {
+              status: orderStatus,
+              changedAt: new Date(),
+            },
+          },
+        },
+        { new: true }
+      );
 
-    await order.save();
+      if (!updatedOrder) {
+        return res.status(409).json({
+          success: false,
+          message: "Order was already updated. Please refresh.",
+        });
+      }
+    }
 
     let notificationSent = false;
-    let notificationMessage = "Order updated, but email notification failed.";
+    let notificationMessage =
+      "Order updated, but email notification failed.";
 
     try {
-      const customer = await User.findById(order.userId).select(
-        "name email"
-      );
+      const customer = await User.findById(
+        updatedOrder.userId
+      ).select("name email");
 
       if (!customer?.email) {
         throw new Error("Customer email not found.");
@@ -176,7 +312,8 @@ export const updateOrderStatus = async (req, res) => {
       await sendOrderStatusEmail(
         customer.email,
         customer.name,
-        order.purchaseOrderId || order._id.toString(),
+        updatedOrder.purchaseOrderId ||
+          updatedOrder._id.toString(),
         orderStatus
       );
 
@@ -188,8 +325,11 @@ export const updateOrderStatus = async (req, res) => {
 
     return res.status(200).json({
       success: true,
-      message: "Order status updated successfully.",
-      order,
+      message:
+        orderStatus === "cancelled" && order.stockDeducted
+          ? "Order cancelled and stock restored successfully."
+          : "Order status updated successfully.",
+      order: updatedOrder,
       notificationSent,
       notificationMessage,
     });
@@ -204,7 +344,6 @@ export const updateOrderStatus = async (req, res) => {
   }
 };
 
-
 // ADMIN ANALYTICS
 export const getAdminAnalytics = async (req, res) => {
   try {
@@ -217,6 +356,7 @@ export const getAdminAnalytics = async (req, res) => {
 
     // Nepal calendar-day boundaries.
     const todayStart = getNepalDayStart();
+
     const tomorrowStart = new Date(
       todayStart.getTime() + 24 * 60 * 60 * 1000
     );
@@ -226,7 +366,8 @@ export const getAdminAnalytics = async (req, res) => {
     );
 
     const periodStart = new Date(
-      todayStart.getTime() - (period - 1) * 24 * 60 * 60 * 1000
+      todayStart.getTime() -
+        (period - 1) * 24 * 60 * 60 * 1000
     );
 
     // Orders created during the selected analytics period.
@@ -283,7 +424,6 @@ export const getAdminAnalytics = async (req, res) => {
       newCustomers,
       topCustomers,
     ] = await Promise.all([
-
       // Total orders created during selected period.
       Order.countDocuments(dateFilter),
 
@@ -679,7 +819,6 @@ export const getAdminAnalytics = async (req, res) => {
       fulfillmentBreakdown,
       topCustomers,
     });
-
   } catch (error) {
     console.error("Admin analytics error:", error);
 
@@ -690,7 +829,6 @@ export const getAdminAnalytics = async (req, res) => {
     });
   }
 };
-
 
 // PATCH /api/orders/:id/mark-paid
 // Admin manually confirms COD payment after delivery.
@@ -707,7 +845,11 @@ export const markCodOrderAsPaid = async (req, res) => {
       });
     }
 
-  if (String(order.paymentMethod || "").trim().toLowerCase() !== "cod") {
+    if (
+      String(order.paymentMethod || "")
+        .trim()
+        .toLowerCase() !== "cod"
+    ) {
       return res.status(400).json({
         success: false,
         message: "This action is only available for COD orders.",
@@ -745,7 +887,6 @@ export const markCodOrderAsPaid = async (req, res) => {
       message: "COD payment successfully marked as paid.",
       order,
     });
-
   } catch (error) {
     console.error("Mark COD order as paid error:", error);
 

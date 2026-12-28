@@ -1,15 +1,17 @@
+
 import bcrypt from "bcrypt";
 import { User } from "../models/user.model.js";
 import generateToken from "../utils/generateToken.js";
 import { OTP } from "../models/otp.model.js";
 import { sendOTPEmail } from "../utils/sendEmail.js";
 import { Order } from "../models/order.model.js";
+
 // Generate random 4-digit OTP
 const generateOTP = () => {
   return Math.floor(1000 + Math.random() * 9000).toString();
 };
 
-// ✅ SEND OTP
+// SEND OTP
 export const sendOTP = async (req, res) => {
   try {
     const { name, email } = req.body;
@@ -28,7 +30,7 @@ export const sendOTP = async (req, res) => {
     await OTP.findOneAndUpdate(
       { email },
       { email, otp, name },
-      { upsert: true, returnDocument: 'after' }
+      { upsert: true, returnDocument: "after" }
     );
 
     await sendOTPEmail(email, otp, name);
@@ -44,20 +46,22 @@ export const sendOTP = async (req, res) => {
   }
 };
 
-// ✅ VERIFY OTP
+// VERIFY OTP
 export const verifyOTP = async (req, res) => {
   try {
     const { email, otp } = req.body;
 
     if (!email || !otp) {
-      return res.status(400).json({ message: "Email and OTP are required" });
+      return res.status(400).json({
+        message: "Email and OTP are required",
+      });
     }
 
     const otpRecord = await OTP.findOne({ email });
 
     if (!otpRecord) {
-      return res.status(400).json({ 
-        message: "OTP expired or not found. Please request a new OTP" 
+      return res.status(400).json({
+        message: "OTP expired or not found. Please request a new OTP",
       });
     }
 
@@ -79,7 +83,7 @@ export const verifyOTP = async (req, res) => {
   }
 };
 
-// ✅ REGISTER
+// REGISTER
 export const register = async (req, res) => {
   try {
     const { name, email, contactNumber, password } = req.body;
@@ -105,13 +109,12 @@ export const register = async (req, res) => {
 
     const token = generateToken(user._id);
 
-    // ✅ UPDATED COOKIE SETTINGS
     res.cookie("token", token, {
       httpOnly: true,
-      secure: false, // Set to true in production with HTTPS
-      sameSite: "lax", // ✅ Changed from 'strict' to 'lax'
+      secure: false,
+      sameSite: "lax",
       maxAge: 7 * 24 * 60 * 60 * 1000,
-      path: '/', // ✅ Added path
+      path: "/",
     });
 
     res.status(201).json({
@@ -122,7 +125,7 @@ export const register = async (req, res) => {
         email: user.email,
         contactNumber: user.contactNumber,
         role: user.role,
-      }
+      },
     });
   } catch (error) {
     console.error("Register error:", error);
@@ -151,18 +154,17 @@ export const login = async (req, res) => {
 
     const token = generateToken(user._id);
 
-    // ✅ FIXED COOKIE SETTINGS
     res.cookie("token", token, {
       httpOnly: true,
-      secure: false, // ✅ Keep false for development
-      sameSite: "lax", // ✅ 'lax' allows cross-site requests
+      secure: false,
+      sameSite: "lax",
       maxAge: 7 * 24 * 60 * 60 * 1000,
-      path: '/',
-      domain: 'localhost' // ✅ Added domain explicitly
+      path: "/",
+      domain: "localhost",
     });
 
-    console.log('✅ Login successful for:', user.email);
-    console.log('✅ Token set in cookie');
+    console.log("✅ Login successful for:", user.email);
+    console.log("✅ Token set in cookie");
 
     res.status(200).json({
       message: "Login successful",
@@ -172,22 +174,23 @@ export const login = async (req, res) => {
         name: user.name,
         email: user.email,
         role: user.role,
-      }
+      },
     });
   } catch (error) {
     console.error("Login error:", error);
     res.status(500).json({ message: error.message });
   }
 };
-// ✅ LOGOUT - UPDATED
+
+// LOGOUT
 export const logout = async (req, res) => {
   try {
     res.cookie("token", "", {
       httpOnly: true,
       secure: false,
-      sameSite: "lax", // ✅ Match the same settings
+      sameSite: "lax",
       expires: new Date(0),
-      path: '/', // ✅ Added path
+      path: "/",
     });
 
     return res.status(200).json({
@@ -198,7 +201,6 @@ export const logout = async (req, res) => {
   }
 };
 
-// ✅ GET ME
 // GET ME
 export const getMe = async (req, res) => {
   try {
@@ -208,6 +210,7 @@ export const getMe = async (req, res) => {
         name: req.user.name,
         email: req.user.email,
         contactNumber: req.user.contactNumber || "",
+        deliveryAddress: req.user.deliveryAddress || "",
         role: req.user.role,
       },
     });
@@ -216,9 +219,7 @@ export const getMe = async (req, res) => {
   }
 };
 
-
-// ✅ GET ALL USERS
-// GET ALL CUSTOMERS (ADMIN)
+// GET ALL USERS
 export const getAllUsers = async (req, res) => {
   try {
     const users = await User.find({ role: "user" })
@@ -230,6 +231,7 @@ export const getAllUsers = async (req, res) => {
     res.status(500).json({ message: error.message });
   }
 };
+
 // GET CUSTOMER DETAILS AND PURCHASE HISTORY (ADMIN)
 export const getUserDetails = async (req, res) => {
   try {
@@ -278,27 +280,15 @@ export const getUserDetails = async (req, res) => {
     });
   }
 };
+
 // UPDATE PROFILE
 export const updateProfile = async (req, res) => {
   try {
-    const { name, email, contactNumber } = req.body;
+    const { name, contactNumber, deliveryAddress } = req.body;
 
-    if (!name?.trim() || !email?.trim()) {
+    if (typeof name !== "string" || !name.trim()) {
       return res.status(400).json({
-        message: "Name and email are required",
-      });
-    }
-
-    const normalizedEmail = email.trim().toLowerCase();
-
-    const existingUser = await User.findOne({
-      email: normalizedEmail,
-      _id: { $ne: req.user._id },
-    });
-
-    if (existingUser) {
-      return res.status(409).json({
-        message: "Email already in use by another account",
+        message: "Name is required",
       });
     }
 
@@ -306,8 +296,14 @@ export const updateProfile = async (req, res) => {
       req.user._id,
       {
         name: name.trim(),
-        email: normalizedEmail,
-        contactNumber: contactNumber?.trim() || "",
+        contactNumber:
+          typeof contactNumber === "string"
+            ? contactNumber.trim()
+            : "",
+        deliveryAddress:
+          typeof deliveryAddress === "string"
+            ? deliveryAddress.trim()
+            : "",
       },
       {
         new: true,
@@ -326,6 +322,7 @@ export const updateProfile = async (req, res) => {
         name: user.name,
         email: user.email,
         contactNumber: user.contactNumber || "",
+        deliveryAddress: user.deliveryAddress || "",
         role: user.role,
       },
     });
@@ -335,17 +332,21 @@ export const updateProfile = async (req, res) => {
   }
 };
 
-// ✅ CHANGE PASSWORD
+// CHANGE PASSWORD
 export const changePassword = async (req, res) => {
   try {
     const { currentPassword, newPassword } = req.body;
 
     if (!currentPassword || !newPassword) {
-      return res.status(400).json({ message: "Current password and new password are required" });
+      return res.status(400).json({
+        message: "Current password and new password are required",
+      });
     }
 
     if (newPassword.length < 6) {
-      return res.status(400).json({ message: "New password must be at least 6 characters" });
+      return res.status(400).json({
+        message: "New password must be at least 6 characters",
+      });
     }
 
     const user = await User.findById(req.user._id);
@@ -355,7 +356,9 @@ export const changePassword = async (req, res) => {
 
     const isMatch = await bcrypt.compare(currentPassword, user.password);
     if (!isMatch) {
-      return res.status(401).json({ message: "Current password is incorrect" });
+      return res.status(401).json({
+        message: "Current password is incorrect",
+      });
     }
 
     const salt = await bcrypt.genSalt(10);
@@ -370,7 +373,7 @@ export const changePassword = async (req, res) => {
   }
 };
 
-// ✅ FORGOT PASSWORD
+// FORGOT PASSWORD
 export const forgotPassword = async (req, res) => {
   try {
     const { email } = req.body;
@@ -381,20 +384,22 @@ export const forgotPassword = async (req, res) => {
 
     const user = await User.findOne({ email });
     if (!user) {
-      return res.status(404).json({ message: "User not found with this email" });
+      return res.status(404).json({
+        message: "User not found with this email",
+      });
     }
 
     const otp = generateOTP();
 
     await OTP.findOneAndUpdate(
       { email },
-      { 
-        email, 
-        otp, 
+      {
+        email,
+        otp,
         name: user.name,
-        isPasswordReset: true
+        isPasswordReset: true,
       },
-      { upsert: true, returnDocument: 'after' }
+      { upsert: true, returnDocument: "after" }
     );
 
     await sendOTPEmail(email, otp, user.name, true);
@@ -409,20 +414,22 @@ export const forgotPassword = async (req, res) => {
   }
 };
 
-// ✅ VERIFY RESET OTP
+// VERIFY RESET OTP
 export const verifyResetOTP = async (req, res) => {
   try {
     const { email, otp } = req.body;
 
     if (!email || !otp) {
-      return res.status(400).json({ message: "Email and OTP are required" });
+      return res.status(400).json({
+        message: "Email and OTP are required",
+      });
     }
 
     const otpRecord = await OTP.findOne({ email });
 
     if (!otpRecord) {
-      return res.status(400).json({ 
-        message: "OTP expired or not found. Please request a new OTP" 
+      return res.status(400).json({
+        message: "OTP expired or not found. Please request a new OTP",
       });
     }
 
@@ -441,17 +448,21 @@ export const verifyResetOTP = async (req, res) => {
   }
 };
 
-// ✅ RESET PASSWORD
+// RESET PASSWORD
 export const resetPassword = async (req, res) => {
   try {
     const { email, otp, newPassword } = req.body;
 
     if (!email || !otp || !newPassword) {
-      return res.status(400).json({ message: "Email, OTP, and new password are required" });
+      return res.status(400).json({
+        message: "Email, OTP, and new password are required",
+      });
     }
 
     if (newPassword.length < 6) {
-      return res.status(400).json({ message: "Password must be at least 6 characters" });
+      return res.status(400).json({
+        message: "Password must be at least 6 characters",
+      });
     }
 
     const otpRecord = await OTP.findOne({ email, otp });
@@ -472,21 +483,25 @@ export const resetPassword = async (req, res) => {
 
     await OTP.deleteOne({ email });
 
-    res.status(200).json({ message: "Password reset successfully! You can now login with your new password." });
+    res.status(200).json({
+      message: "Password reset successfully! You can now login with your new password.",
+    });
   } catch (error) {
     console.error("Reset password error:", error);
     res.status(500).json({ message: error.message });
   }
 };
 
-// ✅ UPDATE USER ROLE
+// UPDATE USER ROLE
 export const updateUserRole = async (req, res) => {
   try {
     const { userId } = req.params;
     const { role } = req.body;
 
-    if (!role || !['admin', 'user'].includes(role)) {
-      return res.status(400).json({ message: "Valid role (admin/user) is required" });
+    if (!role || !["admin", "user"].includes(role)) {
+      return res.status(400).json({
+        message: "Valid role (admin/user) is required",
+      });
     }
 
     const userToUpdate = await User.findById(userId);
@@ -495,7 +510,9 @@ export const updateUserRole = async (req, res) => {
     }
 
     if (userToUpdate._id.toString() === req.user._id.toString()) {
-      return res.status(403).json({ message: "You cannot change your own role" });
+      return res.status(403).json({
+        message: "You cannot change your own role",
+      });
     }
 
     userToUpdate.role = role;
@@ -508,7 +525,7 @@ export const updateUserRole = async (req, res) => {
         name: userToUpdate.name,
         email: userToUpdate.email,
         role: userToUpdate.role,
-      }
+      },
     });
   } catch (error) {
     res.status(500).json({ message: error.message });

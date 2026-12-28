@@ -62,6 +62,16 @@ function formatCurrency(value) {
   return `रू ${Number(value || 0).toLocaleString("en-NP")}`;
 }
 
+// Escape dynamic values before inserting them into invoice HTML
+function escapeHtml(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
+}
+
 function DetailItem({ label, value, className = "" }) {
   return (
     <div className={className}>
@@ -221,6 +231,366 @@ export default function Orders() {
     } finally {
       setPayingId(null);
     }
+  };
+
+  // Generate printable bill / invoice
+  const handleGenerateBill = (order) => {
+    const printWindow = window.open(
+      "",
+      "_blank",
+      "width=900,height=700"
+    );
+
+    if (!printWindow) {
+      toast.error(
+        "Please allow pop-ups to generate the invoice."
+      );
+      return;
+    }
+
+    const delivery = order.deliveryInfo || {};
+    const items = order.items || [];
+
+    const customerName =
+      delivery.name || order.userId?.name || "Customer";
+
+    const customerEmail = order.userId?.email || "—";
+    const customerPhone = delivery.phone || "—";
+    const customerAddress = [
+      delivery.city,
+      delivery.address,
+    ]
+      .filter(Boolean)
+      .join(", ");
+
+    const invoiceNumber =
+      order.purchaseOrderId || order._id;
+
+    const invoiceDate = formatDateTime(order.createdAt);
+
+    const paymentMethod =
+      order.paymentMethod || "Unavailable";
+
+    const paymentStatus =
+      order.status || "Unavailable";
+
+    const orderStatus =
+      order.orderStatus || "Unavailable";
+
+    const itemRows = items
+      .map((item, index) => {
+        const quantity = Number(item.quantity || 0);
+        const price = Number(item.price || 0);
+        const total =
+          item.totalPrice ?? price * quantity;
+
+        return `
+          <tr>
+            <td>${index + 1}</td>
+            <td>${escapeHtml(item.name || "Product")}</td>
+            <td class="center">${quantity}</td>
+            <td class="right">${escapeHtml(formatCurrency(price))}</td>
+            <td class="right">${escapeHtml(formatCurrency(total))}</td>
+          </tr>
+        `;
+      })
+      .join("");
+
+    const invoiceHTML = `
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <meta charset="UTF-8" />
+        <title>Invoice - ${escapeHtml(invoiceNumber)}</title>
+
+        <style>
+          * {
+            box-sizing: border-box;
+          }
+
+          body {
+            font-family: Arial, sans-serif;
+            color: #222;
+            margin: 0;
+            padding: 40px;
+            background: #fff;
+          }
+
+          .invoice {
+            max-width: 850px;
+            margin: auto;
+          }
+
+          .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            padding-bottom: 25px;
+            border-bottom: 2px solid #222;
+          }
+
+          .brand {
+            font-size: 30px;
+            font-weight: bold;
+            color: #111;
+            margin: 0;
+          }
+
+          .subtitle {
+            color: #666;
+            font-size: 13px;
+            margin-top: 6px;
+          }
+
+          .invoice-title {
+            font-size: 28px;
+            font-weight: bold;
+            text-align: right;
+            margin: 0;
+          }
+
+          .invoice-number {
+            text-align: right;
+            color: #666;
+            font-size: 13px;
+            margin-top: 8px;
+          }
+
+          .details {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 35px;
+            margin: 30px 0;
+          }
+
+          .section-title {
+            font-size: 13px;
+            font-weight: bold;
+            color: #555;
+            text-transform: uppercase;
+            margin-bottom: 12px;
+          }
+
+          .detail {
+            font-size: 13px;
+            line-height: 1.8;
+            color: #333;
+          }
+
+          table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 25px;
+          }
+
+          th {
+            background: #f3f4f6;
+            font-size: 12px;
+            text-align: left;
+            padding: 13px 10px;
+            border-bottom: 1px solid #ddd;
+          }
+
+          td {
+            font-size: 13px;
+            padding: 13px 10px;
+            border-bottom: 1px solid #eee;
+          }
+
+          .center {
+            text-align: center;
+          }
+
+          .right {
+            text-align: right;
+          }
+
+          .total-section {
+            display: flex;
+            justify-content: flex-end;
+            margin-top: 25px;
+          }
+
+          .total-box {
+            width: 260px;
+          }
+
+          .total-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px 0;
+            font-size: 14px;
+          }
+
+          .grand-total {
+            border-top: 2px solid #222;
+            font-size: 18px;
+            font-weight: bold;
+            margin-top: 5px;
+            padding-top: 15px;
+          }
+
+          .status-section {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+            margin-top: 35px;
+            padding: 18px;
+            background: #f8f8f8;
+            border-radius: 8px;
+          }
+
+          .status-label {
+            color: #777;
+            font-size: 11px;
+            margin-bottom: 7px;
+            text-transform: uppercase;
+          }
+
+          .status-value {
+            font-size: 13px;
+            font-weight: bold;
+            text-transform: capitalize;
+          }
+
+          .footer {
+            margin-top: 55px;
+            padding-top: 20px;
+            border-top: 1px solid #ddd;
+            text-align: center;
+            color: #777;
+            font-size: 12px;
+            line-height: 1.7;
+          }
+
+          @media print {
+            body {
+              padding: 15px;
+            }
+
+            .invoice {
+              max-width: 100%;
+            }
+          }
+        </style>
+      </head>
+
+      <body>
+        <div class="invoice">
+
+          <div class="header">
+            <div>
+              <h1 class="brand">GadgetHub</h1>
+              <p class="subtitle">Your Trusted Gadget Store</p>
+            </div>
+
+            <div>
+              <h2 class="invoice-title">INVOICE</h2>
+              <p class="invoice-number">
+                Invoice No: ${escapeHtml(invoiceNumber)}
+              </p>
+              <p class="invoice-number">
+                Date: ${escapeHtml(invoiceDate)}
+              </p>
+            </div>
+          </div>
+
+          <div class="details">
+            <div>
+              <h3 class="section-title">Bill To</h3>
+
+              <div class="detail">
+                <strong>${escapeHtml(customerName)}</strong><br />
+                Email: ${escapeHtml(customerEmail)}<br />
+                Phone: ${escapeHtml(customerPhone)}<br />
+                Address: ${escapeHtml(customerAddress || "—")}
+              </div>
+            </div>
+
+            <div>
+              <h3 class="section-title">Order Information</h3>
+
+              <div class="detail">
+                Order ID: ${escapeHtml(order._id)}<br />
+                Payment Method: ${escapeHtml(paymentMethod)}<br />
+                Payment Status: ${escapeHtml(paymentStatus)}<br />
+                Order Status: ${escapeHtml(orderStatus)}
+              </div>
+            </div>
+          </div>
+
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Product</th>
+                <th class="center">Quantity</th>
+                <th class="right">Unit Price</th>
+                <th class="right">Total</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              ${
+                itemRows ||
+                '<tr><td colspan="5">No item details available.</td></tr>'
+              }
+            </tbody>
+          </table>
+
+          <div class="total-section">
+            <div class="total-box">
+              <div class="total-row grand-total">
+                <span>Grand Total</span>
+                <span>${escapeHtml(
+                  formatCurrency(order.totalAmount)
+                )}</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="status-section">
+            <div>
+              <div class="status-label">Payment Method</div>
+              <div class="status-value">
+                ${escapeHtml(paymentMethod)}
+              </div>
+            </div>
+
+            <div>
+              <div class="status-label">Payment Status</div>
+              <div class="status-value">
+                ${escapeHtml(paymentStatus)}
+              </div>
+            </div>
+
+            <div>
+              <div class="status-label">Order Status</div>
+              <div class="status-value">
+                ${escapeHtml(orderStatus)}
+              </div>
+            </div>
+          </div>
+
+          <div class="footer">
+            <strong>Thank you for shopping with GadgetHub!</strong><br />
+            This is a computer-generated invoice.
+          </div>
+
+        </div>
+
+        <script>
+          window.onload = function () {
+            window.print();
+          };
+        </script>
+      </body>
+      </html>
+    `;
+
+    printWindow.document.open();
+    printWindow.document.write(invoiceHTML);
+    printWindow.document.close();
   };
 
   // Search and filter
@@ -580,6 +950,20 @@ export default function Orders() {
                         <tr className="bg-gray-50">
                           <td colSpan={8} className="px-5 py-5">
                             <div className="space-y-6">
+
+                              {/* Generate Bill Button */}
+                              <div className="flex justify-end">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleGenerateBill(order)
+                                  }
+                                  className="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700"
+                                >
+                                  Generate Bill / Invoice
+                                </button>
+                              </div>
+
                               {/* Customer & Delivery Details */}
                               <div className="rounded-xl border border-gray-200 bg-white p-5">
                                 <div className="mb-4 flex flex-wrap items-center justify-between gap-2">

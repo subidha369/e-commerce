@@ -1,4 +1,4 @@
-// models/user.model.js
+
 import mongoose from "mongoose";
 
 const userSchema = new mongoose.Schema(
@@ -10,6 +10,10 @@ const userSchema = new mongoose.Schema(
     },
     contactNumber: {
       type: String,
+    },
+    deliveryAddress: {
+      type: String,
+      default: "",
     },
     password: String,
     role: {

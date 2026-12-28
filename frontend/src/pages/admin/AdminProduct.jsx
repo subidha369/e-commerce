@@ -15,6 +15,8 @@ import {
   RefreshCw,
 } from "lucide-react";
 
+import { getProductImageUrl } from "../../utils/imageUrl";
+
 export default function AdminProducts() {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -69,7 +71,6 @@ export default function AdminProducts() {
 
       toast.success("Product deleted successfully");
 
-      // Return to previous page if the last product on this page was deleted.
       if (products.length === 1 && currentPage > 1) {
         setCurrentPage((prev) => prev - 1);
       } else {
@@ -105,9 +106,9 @@ export default function AdminProducts() {
   return (
     <div className="space-y-6 pb-8">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <div className="flex items-center gap-2 text-sm text-gray-400 mb-2">
+          <div className="mb-2 flex items-center gap-2 text-sm text-gray-400">
             <span>Admin</span>
             <span>/</span>
             <span className="text-gray-600">Products</span>
@@ -117,14 +118,14 @@ export default function AdminProducts() {
             Products
           </h1>
 
-          <p className="text-sm text-gray-500 mt-1">
+          <p className="mt-1 text-sm text-gray-500">
             Manage your store inventory and product listings.
           </p>
         </div>
 
         <button
           onClick={() => navigate("/admin/add-product")}
-          className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-lg transition shadow-sm"
+          className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700"
         >
           <Plus size={18} />
           Add Product
@@ -132,9 +133,9 @@ export default function AdminProducts() {
       </div>
 
       {/* Summary and Search */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div className="flex items-center gap-3 bg-white border border-gray-200 rounded-xl px-4 py-3 shadow-sm w-fit">
-          <div className="w-10 h-10 rounded-lg bg-gray-100 flex items-center justify-center text-gray-600">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex w-fit items-center gap-3 rounded-xl border border-gray-200 bg-white px-4 py-3 shadow-sm">
+          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-100 text-blue-600">
             <Package size={20} />
           </div>
 
@@ -157,19 +158,19 @@ export default function AdminProducts() {
             placeholder="Search products..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-10 pr-4 py-3 bg-white border border-gray-200 rounded-lg text-sm outline-none focus:border-[#BE1E2D] focus:ring-2 focus:ring-[#BE1E2D]/10 transition"
+            className="w-full rounded-lg border border-gray-200 bg-white py-3 pl-10 pr-4 text-sm outline-none transition focus:border-[#BE1E2D] focus:ring-2 focus:ring-[#BE1E2D]/10"
           />
         </div>
       </div>
 
       {/* Products Table */}
-      <div className="bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden">
-        <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
+      <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+        <div className="flex items-center justify-between border-b border-gray-100 px-5 py-4">
           <div>
             <h2 className="text-base font-semibold text-gray-900">
               Product Inventory
             </h2>
-            <p className="text-xs text-gray-500 mt-1">
+            <p className="mt-1 text-xs text-gray-500">
               View and manage your products.
             </p>
           </div>
@@ -178,7 +179,7 @@ export default function AdminProducts() {
             onClick={fetchProducts}
             disabled={loading}
             title="Refresh products"
-            className="p-2 rounded-lg border border-gray-200 text-gray-500 hover:bg-gray-50 hover:text-gray-900 transition disabled:opacity-50"
+            className="rounded-lg border border-gray-200 p-2 text-gray-500 transition hover:bg-gray-50 hover:text-gray-900 disabled:opacity-50"
           >
             <RefreshCw
               size={16}
@@ -188,20 +189,20 @@ export default function AdminProducts() {
         </div>
 
         {loading ? (
-          <div className="flex justify-center items-center h-48">
-            <div className="animate-spin h-8 w-8 border-[3px] border-gray-200 border-t-[#BE1E2D] rounded-full" />
+          <div className="flex h-48 items-center justify-center">
+            <div className="h-8 w-8 animate-spin rounded-full border-[3px] border-gray-200 border-t-[#1D4ED8]" />
           </div>
         ) : filtered.length === 0 ? (
-          <div className="text-center py-16 px-4">
-            <div className="w-14 h-14 mx-auto mb-4 rounded-xl bg-gray-100 flex items-center justify-center text-gray-400">
+          <div className="px-4 py-16 text-center">
+            <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-xl bg-gray-100 text-gray-400">
               <Package size={26} />
             </div>
 
-            <p className="text-gray-800 font-semibold">
+            <p className="font-semibold text-gray-800">
               No products found
             </p>
 
-            <p className="text-gray-400 text-sm mt-1">
+            <p className="mt-1 text-sm text-gray-400">
               {searchTerm
                 ? "Try searching with a different product name."
                 : "Your product inventory is currently empty."}
@@ -227,7 +228,7 @@ export default function AdminProducts() {
                       (head) => (
                         <th
                           key={head}
-                          className="text-left px-5 py-3.5 text-[11px] font-semibold text-gray-500 uppercase tracking-wider"
+                          className="px-5 py-3.5 text-left text-[11px] font-semibold uppercase tracking-wider text-gray-500"
                         >
                           {head}
                         </th>
@@ -240,22 +241,34 @@ export default function AdminProducts() {
                   {filtered.map((p) => (
                     <tr
                       key={p._id}
-                      className="hover:bg-gray-50/70 transition-colors"
+                      className="transition-colors hover:bg-gray-50/70"
                     >
                       {/* Product */}
                       <td className="px-5 py-4">
                         <div className="flex items-center gap-3">
-                          {p.image ? (
-                            <img
-                              src={p.image}
-                              alt={p.name}
-                              className="w-11 h-11 rounded-lg object-cover border border-gray-100"
-                            />
-                          ) : (
-                            <div className="w-11 h-11 rounded-lg bg-gray-100 flex items-center justify-center text-gray-400">
+                          <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-gray-100 bg-gray-50">
+                            {p.image ? (
+                              <img
+                                src={getProductImageUrl(p.image)}
+                                alt={p.name || "Product"}
+                                onError={(e) => {
+                                  e.currentTarget.style.display = "none";
+                                  e.currentTarget.nextElementSibling.style.display =
+                                    "flex";
+                                }}
+                                className="h-full w-full object-cover"
+                              />
+                            ) : null}
+
+                            <div
+                              className="hidden h-full w-full items-center justify-center text-gray-400"
+                              style={{
+                                display: p.image ? "none" : "flex",
+                              }}
+                            >
                               <ImageIcon size={19} />
                             </div>
-                          )}
+                          </div>
 
                           <span className="text-sm font-semibold text-gray-800">
                             {p.name}
@@ -273,14 +286,16 @@ export default function AdminProducts() {
                       {/* Category */}
                       <td className="px-5 py-4">
                         <span className="text-sm text-gray-600">
-                          {p.category || "—"}
+                          {typeof p.category === "object"
+                            ? p.category?.name || "—"
+                            : p.category || "—"}
                         </span>
                       </td>
 
                       {/* Stock */}
                       <td className="px-5 py-4">
                         <span
-                          className={`inline-flex items-center px-2.5 py-1 rounded-md text-xs font-medium ${
+                          className={`inline-flex items-center rounded-md px-2.5 py-1 text-xs font-medium ${
                             (p.stock || 0) > 10
                               ? "bg-emerald-50 text-emerald-700"
                               : (p.stock || 0) > 0
@@ -299,7 +314,7 @@ export default function AdminProducts() {
                             onClick={() =>
                               navigate(`/admin/edit-product/${p._id}`)
                             }
-                            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-gray-700 bg-white border border-gray-200 rounded-lg hover:bg-gray-50 hover:border-gray-300 transition"
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-700 transition hover:border-gray-300 hover:bg-gray-50"
                           >
                             <Pencil size={13} />
                             Edit
@@ -307,7 +322,7 @@ export default function AdminProducts() {
 
                           <button
                             onClick={() => handleDelete(p._id)}
-                            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-red-600 bg-white border border-gray-200 rounded-lg hover:bg-red-50 hover:border-red-200 transition"
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-red-600 transition hover:border-blue-600 hover:bg-blue-50"
                           >
                             <Trash2 size={13} />
                             Delete
@@ -321,7 +336,7 @@ export default function AdminProducts() {
             </div>
 
             {/* Pagination */}
-            <div className="px-5 py-4 border-t border-gray-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div className="flex flex-col gap-3 border-t border-gray-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
               <p className="text-xs text-gray-500">
                 Showing {filtered.length} products on this page
                 {totalProducts > 0 && ` · ${totalProducts} total`}
@@ -332,7 +347,7 @@ export default function AdminProducts() {
                   <button
                     onClick={() => handlePageChange(currentPage - 1)}
                     disabled={currentPage === 1}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-gray-600 bg-white border border-gray-200 rounded-lg hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed transition"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-medium text-gray-600 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     <ChevronLeft size={15} />
                     Previous
@@ -345,7 +360,7 @@ export default function AdminProducts() {
                   <button
                     onClick={() => handlePageChange(currentPage + 1)}
                     disabled={currentPage === totalPages}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-gray-600 bg-white border border-gray-200 rounded-lg hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed transition"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-medium text-gray-600 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     Next
                     <ChevronRight size={15} />

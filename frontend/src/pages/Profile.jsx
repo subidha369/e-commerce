@@ -86,6 +86,7 @@ export default function Profile() {
     name: "",
     email: "",
     contactNumber: "",
+    deliveryAddress: "",
   });
 
   const [passwordForm, setPasswordForm] = useState({
@@ -114,6 +115,7 @@ export default function Profile() {
         name: currentUser.name || "",
         email: currentUser.email || "",
         contactNumber: currentUser.contactNumber || "",
+        deliveryAddress: currentUser.deliveryAddress || "",
       });
 
       setOrders(orderResponse.data.orders || []);
@@ -144,8 +146,8 @@ export default function Profile() {
   const handleProfileSubmit = async (event) => {
     event.preventDefault();
 
-    if (!profileForm.name.trim() || !profileForm.email.trim()) {
-      return toast.error("Name and email are required.");
+    if (!profileForm.name.trim()) {
+      return toast.error("Full name is required.");
     }
 
     setSavingProfile(true);
@@ -153,20 +155,24 @@ export default function Profile() {
     try {
       const response = await axios.put("/auth/profile", {
         name: profileForm.name,
-        email: profileForm.email,
         contactNumber: profileForm.contactNumber,
+        deliveryAddress: profileForm.deliveryAddress,
       });
 
       const updatedUser = response.data.user;
 
       setUser(updatedUser);
+
       setProfileForm({
         name: updatedUser.name || "",
         email: updatedUser.email || "",
         contactNumber: updatedUser.contactNumber || "",
+        deliveryAddress: updatedUser.deliveryAddress || "",
       });
 
-      toast.success(response.data.message || "Profile updated successfully.");
+      toast.success(
+        response.data.message || "Profile updated successfully."
+      );
     } catch (error) {
       toast.error(
         error.response?.data?.message || "Failed to update your profile."
@@ -397,7 +403,7 @@ export default function Profile() {
               <section>
                 <SectionHeading
                   title="Personal Information"
-                  description="Update your name, email address and contact number."
+                  description="Manage your personal details and saved delivery address."
                 />
 
                 <form onSubmit={handleProfileSubmit} className="space-y-5">
@@ -418,13 +424,7 @@ export default function Profile() {
                       label="Email Address"
                       type="email"
                       value={profileForm.email}
-                      onChange={(event) =>
-                        setProfileForm((previous) => ({
-                          ...previous,
-                          email: event.target.value,
-                        }))
-                      }
-                      placeholder="Enter your email"
+                      disabled
                     />
 
                     <ProfileInput
@@ -445,6 +445,31 @@ export default function Profile() {
                       value={user.role || "Customer"}
                       disabled
                     />
+                  </div>
+
+                  <div>
+                    <label className="mb-2 block text-sm font-medium text-gray-700">
+                      Delivery Address
+                    </label>
+
+                    <textarea
+                      value={profileForm.deliveryAddress}
+                      onChange={(event) =>
+                        setProfileForm((previous) => ({
+                          ...previous,
+                          deliveryAddress: event.target.value,
+                        }))
+                      }
+                      placeholder="Enter your delivery address"
+                      rows={3}
+                      className="w-full resize-y rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                    />
+
+                    <p className="mt-2 text-xs text-gray-500">
+                      Save your preferred delivery address to make future
+                      checkouts faster. You can also change it when placing
+                      an order.
+                    </p>
                   </div>
 
                   <div className="border-t border-gray-100 pt-5">
